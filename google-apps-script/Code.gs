@@ -1,3 +1,19 @@
+/**
+ * Room Bills — Google Sheets initializer and Web App health endpoint.
+ * Run setupRoomBillsSheet() once to create the private workbook.
+ * Deploy as a Web App only after reviewing access settings.
+ */
+
+function doGet(e) {
+  return ContentService
+    .createTextOutput(JSON.stringify({
+      ok: true,
+      service: "Room Bills",
+      message: "Apps Script endpoint is running. Spreadsheet setup and secure data API are separate steps."
+    }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
 function setupRoomBillsSheet() {
   const ss = SpreadsheetApp.create("Room Bills - Data");
   ss.setSpreadsheetTimeZone("Asia/Kolkata");
@@ -50,5 +66,6 @@ function setupRoomBillsSheet() {
     ss.deleteSheet(defaultSheet);
   }
 
-  Logger.log(ss.getUrl());
+  Logger.log("Spreadsheet URL: " + ss.getUrl());
+  return ss.getUrl();
 }
