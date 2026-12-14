@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827"><title>Room Bills — Electricity Manager</title>
+<style>
+:root{--bg:#f3f6fb;--card:#fff;--ink:#142033;--muted:#718096;--line:#e6ebf2;--navy:#101827;--green:#15966b;--red:#d9534f;--amber:#b7791f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--navy);color:#fff;padding:20px max(18px,calc((100vw - 1120px)/2));display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:42px;height:42px;border-radius:13px;background:#1b9a70;display:grid;place-items:center;font-size:22px}.brand h1{font-size:18px;margin:0}.brand p{margin:2px 0 0;color:#aeb9c9;font-size:12px}
+main{max-width:1120px;margin:26px auto;padding:0 18px 48px}.top{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:20px}.eyebrow{font-size:12px;color:var(--green);font-weight:800;text-transform:uppercase;letter-spacing:.08em}.top h2{margin:3px 0;font-size:27px}.muted{color:var(--muted)}.tabs{display:flex;background:#e8edf4;padding:4px;border-radius:12px;gap:4px}.tabs button{border:0;background:transparent;padding:10px 15px;border-radius:9px;font-weight:700;color:#5b6678;cursor:pointer}.tabs button.active{background:#fff;color:var(--ink);box-shadow:0 2px 8px #15223812}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}.stat,.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 4px 18px #13223a08}.stat span{font-size:13px;color:var(--muted)}.stat strong{display:block;font-size:26px;margin-top:5px}.green{color:var(--green)}.red{color:var(--red)}
+.layout{display:grid;grid-template-columns:1.05fr .95fr;gap:16px}.panel h3{font-size:17px;margin:0 0 14px}.field{margin:12px 0}.field label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}.field input,.field select{width:100%;padding:12px;border:1px solid #dbe2ec;border-radius:10px;background:#fff;font:inherit;color:var(--ink)}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.calc{background:#f1faf6;border:1px solid #d8f0e4;border-radius:12px;padding:13px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:14px 0}.btn{border:0;background:var(--green);color:white;padding:12px 16px;border-radius:10px;font-weight:800;cursor:pointer;width:100%}.btn.secondary{background:#eef2f7;color:#334155}.notice{font-size:12px;color:#8a5a12;background:#fff8e8;border:1px solid #f5e4b8;border-radius:10px;padding:11px;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:700}td:last-child,th:last-child{text-align:right}.status{font-size:11px;font-weight:800;padding:5px 9px;border-radius:30px;background:#fff1ed;color:#c24132}.paid{background:#e8f7ef;color:#128052}.room{font-weight:800}.empty{padding:26px;text-align:center;color:var(--muted)}.tenantbox{max-width:600px;margin:auto}.hidden{display:none}
+footer{max-width:1120px;margin:0 auto;padding:0 18px 30px;color:var(--muted);font-size:12px}
+@media(max-width:760px){.stats{grid-template-columns:1fr 1fr}.layout{grid-template-columns:1fr}.top h2{font-size:23px}.stat strong{font-size:22px}}@media(max-width:420px){.stats{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}}
+</style></head>
+<body>
+<header><div class="brand"><div class="logo">ϟ</div><div><h1>Room Bills</h1><p>Electricity meter & monthly billing</p></div></div><div style="font-size:12px;color:#c3ccda">OWNER / TENANT PORTAL</div></header>
+<main>
+<div class="top"><div><div class="eyebrow">Electricity management</div><h2>Monthly billing overview</h2><div class="muted">Track room-wise meter readings and pending bills.</div></div><div class="tabs"><button id="ownerTab" class="active">Owner</button><button id="tenantTab">Tenant view</button></div></div>
+<section id="ownerView">
+<div class="stats"><div class="stat"><span>Total pending amount</span><strong class="red" id="pendingTotal">₹1,600</strong></div><div class="stat"><span>Unpaid bills</span><strong id="unpaidCount">2</strong></div><div class="stat"><span>Rooms listed</span><strong>4</strong></div></div>
+<div class="layout">
+<div class="panel"><h3>Add monthly meter reading</h3>
+<div class="field"><label for="room">Room</label><select id="room"><option value="Room 101">Room 101</option><option value="Room 102">Room 102</option><option value="Room 103">Room 103</option><option value="Room 104">Room 104</option></select></div>
+<div class="grid2"><div class="field"><label for="month">Billing month</label><input id="month" type="month" value="2026-12"></div><div class="field"><label for="date">Reading date</label><input id="date" type="date" value="2026-12-14"></div></div>
+<div class="grid2"><div class="field"><label for="previous">Previous reading</label><input id="previous" type="number" value="1250" min="0"></div><div class="field"><label for="current">Current reading</label><input id="current" type="number" value="1290" min="0"></div></div>
+<div class="field"><label for="rate">Price per unit (₹)</label><input id="rate" type="number" value="8" min="0" step=".01"></div>
+<div class="calc"><div><span class="muted">Units used</span><br><strong id="units">40 units</strong></div><div><span class="muted">Bill amount</span><br><strong class="green" id="amount">₹320</strong></div></div>
+<button class="btn" id="saveDemo">Preview bill calculation</button><div class="notice">Demo screen only: this preview does not save tenant data or create an official bill.</div>
+</div>
+<div class="panel"><h3>Unpaid bills</h3><table><thead><tr><th>Room</th><th>Month</th><th>Amount</th><th>Status</th></tr></thead><tbody id="billRows"><tr><td class="room">Room 103</td><td>Nov 2026</td><td>₹800</td><td><span class="status">NOT PAID</span></td></tr><tr><td class="room">Room 103</td><td>Dec 2026</td><td>₹800</td><td><span class="status">NOT PAID</span></td></tr></tbody></table><div class="empty" id="emptyBills" style="display:none">No unpaid bills.</div><p class="muted" style="font-size:12px;margin:14px 0 0">Only the owner can approve a payment. Paid bills are excluded from pending total.</p></div>
+</div>
+</section>
+<section id="tenantView" class="hidden">
+<div class="tenantbox panel"><h3>View your electricity bill</h3><p class="muted">A secure tenant sign-in will be added before real tenant records are connected.</p><div class="field"><label for="tenantRoom">Room ID</label><input id="tenantRoom" placeholder="e.g. Room 101"></div><div class="field"><label for="tenantPin">Tenant PIN</label><input id="tenantPin" type="password" placeholder="Enter your private PIN" disabled></div><button class="btn secondary" disabled>Secure sign-in coming after backend setup</button><div class="notice">No real tenant names, PINs, readings or bills are stored in this public demo.</div></div>
+</section>
+</main><footer>Room Bills • Public UI prototype • Real billing requires a secured backend and private data storage.</footer>
+<script>
+const $=id=>document.getElementById(id);
+function calc(){const p=Number($('previous').value||0),c=Number($('current').value||0),r=Number($('rate').value||0);const valid=c>=p;const u=valid?c-p:0;$('units').textContent=valid?u+' units':'Invalid reading';$('amount').textContent=valid?'₹'+(u*r).toLocaleString('en-IN',{maximumFractionDigits:2}):'—';$('saveDemo').disabled=!valid;$('saveDemo').style.opacity=valid?'1':'.5'}
+['previous','current','rate'].forEach(id=>$(id).addEventListener('input',calc));calc();
+$('saveDemo').addEventListener('click',()=>alert('Preview only. No data was saved. A secure backend is required before creating official bills.'));
+$('ownerTab').onclick=()=>{ $('ownerView').classList.remove('hidden');$('tenantView').classList.add('hidden');$('ownerTab').classList.add('active');$('tenantTab').classList.remove('active')};
+$('tenantTab').onclick=()=>{ $('tenantView').classList.remove('hidden');$('ownerView').classList.add('hidden');$('tenantTab').classList.add('active');$('ownerTab').classList.remove('active')};
+</script></body></html>
