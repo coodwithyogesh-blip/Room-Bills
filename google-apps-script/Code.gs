@@ -1,4 +1,40 @@
 /**
+ * Create/repair the Room Bills spreadsheet and save its ID in Script Properties.
+ * Safe to run more than once: existing rows are not cleared.
+ */
+function setupRoomBillsSheet() {
+  const props = PropertiesService.getScriptProperties();
+  let id = props.getProperty("SPREADSHEET_ID");
+  let ss;
+  if (id) {
+    ss = SpreadsheetApp.openById(id);
+  } else {
+    ss = SpreadsheetApp.create("Room Bills - Data");
+    id = ss.getId();
+    props.setProperty("SPREADSHEET_ID", id);
+  }
+
+  const definitions = {
+    Rooms: ["room_id", "tenant_name", "tenant_phone", "tenant_pin_hash", "active", "created_at"],
+    Meter_Readings: ["reading_id", "room_id", "billing_month", "reading_date", "previous_reading", "current_reading", "units", "rate_per_unit", "created_at", "created_by"],
+    Bills: ["bill_id", "room_id", "billing_month", "reading_id", "units", "rate_per_unit", "amount", "payment_status", "created_at", "approved_at", "approved_by"],
+    Payments: ["payment_id", "bill_id", "room_id", "amount", "status", "approved_at", "approved_by", "note"],
+    Audit_Log: ["audit_id", "entity_type", "entity_id", "action", "old_value", "new_value", "actor", "created_at"]
+  };
+
+  Object.keys(definitions).forEach(function(name) {
+    let sheet = ss.getSheetByName(name);
+    if (!sheet) sheet = ss.insertSheet(name);
+    if (sheet.getLastRow() === 0) {
+      sheet.getRange(1, 1, 1, definitions[name].length).setValues([definitions[name]]);
+      sheet.setFrozenRows(1);
+    }
+  });
+
+  return { ok: true, spreadsheetId: id, spreadsheetUrl: ss.getUrl() };
+}
+
+/**
  * Room Bills — Google Sheets backed owner portal.
  * Configure Script Properties before deploying:
  * SPREADSHEET_ID, OWNER_ID, OWNER_PASSWORD_SETUP (one-time password).
