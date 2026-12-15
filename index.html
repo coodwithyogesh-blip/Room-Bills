@@ -30,6 +30,15 @@ main{padding:0 16px}.role-switch{display:flex;gap:5px;background:#e9edf3;padding
 #publicHome .hint{font-size:12px;color:#8993a4;text-align:center;margin-top:18px}
 #publicHome #ownerLoginOpen{display:block;margin:26px auto 0;background:#14243a}
 #publicHome .publicBill{background:#fff;border:1px solid #edf0f5;border-radius:14px;padding:13px;margin-top:9px}
+#publicHome .summaryGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+#publicHome .summaryTile{background:#fff;border:1px solid #edf0f5;border-radius:13px;padding:12px}
+#publicHome .summaryTile small{display:block;color:#8993a4;font-size:11px}
+#publicHome .summaryTile strong{display:block;font-size:18px;margin-top:4px}
+#publicHome .billActions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+#publicHome .billActions a,#publicHome .billActions button{display:block;text-align:center;text-decoration:none;font:inherit;font-size:13px;padding:12px 8px;border-radius:11px}
+#publicHome .billActions .printBtn{background:#14243a}
+#publicHome .billActions .payBtn{background:#15966b}
+@media print{body *{visibility:hidden!important}#publicPrintArea,#publicPrintArea *{visibility:visible!important}#publicPrintArea{position:absolute;left:0;top:0;width:100%;padding:18px;background:#fff!important;color:#111!important}#publicPrintArea .no-print{display:none!important}.publicBill,.summaryTile{break-inside:avoid;box-shadow:none!important;border:1px solid #ddd!important}#publicPrintArea h3{margin:0 0 8px}}
 .app{display:none}
 #authGate{display:none}
 </style>
@@ -155,7 +164,23 @@ $('tenantRole').onclick=()=>{if(userRole!=='tenant'){alert('Tenant account se lo
 $('ownerLoginOpen').onclick=()=>{gate.style.display='grid';$('emailInput').focus();};
 function safeText(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 $('publicSearchBtn').onclick=async()=>{const term=$('publicName').value.trim().toLowerCase(),box=$('publicResults');if(term.length<2){box.innerHTML='<p class="sub">Kam se kam 2 letters likhein.</p>';return;}box.innerHTML='<p class="sub">Searching...</p>';try{const snap=await getDocs(collection(db,'publicTenants'));const matches=snap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>(x.name||'').toLowerCase().includes(term));if(!matches.length){box.innerHTML='<p class="sub">Is naam ka record nahi mila.</p>';return;}box.innerHTML=matches.map(x=>'<button class="person" data-public-room="'+safeText(x.roomId)+'"><span>'+safeText(x.name)+'</span><span>View Bill →</span></button>').join('');box.querySelectorAll('[data-public-room]').forEach(b=>b.onclick=()=>showPublicBills(b.dataset.publicRoom,matches.find(x=>x.roomId===b.dataset.publicRoom)?.name||''));}catch(e){box.innerHTML='<p class="sub">Search error: '+safeText(e.message)+'</p>';}}; 
-async function showPublicBills(roomId,name){const box=$('publicResults');box.innerHTML='<p class="sub">Bills load ho rahe hain...</p>';try{const snap=await getDocs(query(collection(db,'bills'),where('roomId','==',roomId)));const bills=snap.docs.map(d=>d.data()).sort((a,b)=>(b.month||'').localeCompare(a.month||''));if(!bills.length){box.innerHTML='<p class="sub">'+safeText(name)+' ke liye abhi bill nahi bana hai.</p>';return;}const pending=bills.filter(b=>b.status!=='paid').reduce((n,b)=>n+Number(b.amount||0),0);box.innerHTML='<div class="publicBill"><b>'+safeText(name)+'</b><div style="font-size:12px;color:#8993a4;margin-top:5px">Total pending</div><div style="font-size:25px;font-weight:900;color:#15966b">₹'+pending.toLocaleString('en-IN',{maximumFractionDigits:2})+'</div></div>'+bills.map(b=>'<div class="publicBill"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+safeText(b.month)+'</b><b>₹'+Number(b.amount||0).toLocaleString('en-IN',{maximumFractionDigits:2})+'</b></div><div class="sub">'+Number(b.units||0)+' units · '+(b.status==='paid'?'PAID':'PENDING')+'</div></div>').join('')+'<button id="backToSearch" style="width:100%;margin-top:12px">Back to Search</button>'; $('backToSearch').onclick=()=>$('publicSearchBtn').click();}catch(e){box.innerHTML='<p class="sub">Bill load nahi hua: '+safeText(e.message)+'</p>';}}
+async function showPublicBills(roomId,name){
+ const box=$('publicResults');box.innerHTML='<p class="sub">Bills load ho rahe hain...</p>';
+ try{
+  const snap=await getDocs(query(collection(db,'bills'),where('roomId','==',roomId)));
+  const bills=snap.docs.map(d=>d.data()).sort((a,b)=>(b.month||'').localeCompare(a.month||''));
+  if(!bills.length){box.innerHTML='<p class="sub">'+safeText(name)+' ke liye abhi bill nahi bana hai.</p>';return;}
+  const total=bills.reduce((n,b)=>n+Number(b.amount||0),0);
+  const paidBills=bills.filter(b=>b.status==='paid');
+  const paid=paidBills.reduce((n,b)=>n+Number(b.amount||0),0);
+  const pending=bills.filter(b=>b.status!=='paid').reduce((n,b)=>n+Number(b.amount||0),0);
+  const months=[...new Set(bills.map(b=>b.month).filter(Boolean))];
+  const monthRows=bills.map(b=>'<div class="publicBill"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+safeText(b.month)+'</b><b>₹'+Number(b.amount||0).toLocaleString('en-IN',{maximumFractionDigits:2})+'</b></div><div class="sub">'+Number(b.units||0)+' units · '+(b.status==='paid'?'PAID':'PENDING')+'</div></div>').join('');
+  box.innerHTML='<div id="publicPrintArea"><h3 style="text-align:center">ROOM BILLS</h3><div class="publicBill"><b>'+safeText(name)+'</b><div class="sub">Bill summary</div><div class="summaryGrid"><div class="summaryTile"><small>Total months</small><strong>'+months.length+'</strong></div><div class="summaryTile"><small>Total bill amount</small><strong>₹'+total.toLocaleString('en-IN',{maximumFractionDigits:2})+'</strong></div><div class="summaryTile"><small>Total paid</small><strong style="color:#15966b">₹'+paid.toLocaleString('en-IN',{maximumFractionDigits:2})+'</strong></div><div class="summaryTile"><small>Total pending</small><strong style="color:#c34b43">₹'+pending.toLocaleString('en-IN',{maximumFractionDigits:2})+'</strong></div></div></div><div style="margin-top:14px"><b>Monthly bill history</b>'+monthRows+'</div><div class="no-print billActions"><button class="printBtn" id="printPublicBill">Print Bill</button><a class="payBtn" href="https://wa.me/919766693078?text='+encodeURIComponent('Namaste, mujhe Room Bills ke payment ke baare mein jankari chahiye. Name: '+name)+'" target="_blank" rel="noopener">Payment Help</a></div><div class="sub no-print" style="text-align:center;margin-top:8px">Payment contact: 9766693078</div></div><button class="no-print" id="backToSearch" style="width:100%;margin-top:12px">Back to Search</button>';
+  $('printPublicBill').onclick=()=>window.print();
+  $('backToSearch').onclick=()=>$('publicSearchBtn').click();
+ }catch(e){box.innerHTML='<p class="sub">Bill load nahi hua: '+safeText(e.message)+'</p>';}
+}
 
 window.showPage=id=>{['homePage','addPage','billsPage','tenantPage'].forEach(p=>$(p).classList.toggle('active',p===id));document.querySelectorAll('.bottom button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));};
 </script>
