@@ -28,7 +28,8 @@ service cloud.firestore {
     match /rooms/{roomId} { allow read, write: if isOwner(); }
     match /readings/{readingId} { allow read, write: if isOwner(); }
     match /bills/{billId} {
-      // Public name search intentionally makes bill details visible without login.\n      allow read: if true;
+      // Public name search intentionally makes bill details visible without login.
+      allow read: if true;
       allow create, update, delete: if isOwner();
     }
     match /payments/{paymentId} {
