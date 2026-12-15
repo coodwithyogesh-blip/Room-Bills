@@ -183,15 +183,22 @@ async function deleteRoom(roomId){
  const typed=prompt('Confirm karne ke liye tenant/room ka naam bilkul aise hi type karein:',label);
  if(typed===null||typed.trim()!==label){alert('Name match nahi hua. Delete cancel kar diya.');return;}
  try{
-  const collectionsToClean=['bills','readings','rents','payments','tenants'];
-  for(const collectionName of collectionsToClean){
+  const tenantSnap=await getDocs(query(collection(db,'tenants'),where('roomId','==',roomId)));
+  const tenantUids=new Set(tenantSnap.docs.map(item=>item.id));
+  if(room.tenantUid)tenantUids.add(room.tenantUid);
+  for(const collectionName of ['bills','readings','rents','payments']){
    const snap=await getDocs(query(collection(db,collectionName),where('roomId','==',roomId)));
    for(const item of snap.docs)await deleteDoc(doc(db,collectionName,item.id));
+  }
+  for(const uid of tenantUids){
+   const paymentSnap=await getDocs(query(collection(db,'payments'),where('tenantUid','==',uid)));
+   for(const item of paymentSnap.docs)await deleteDoc(doc(db,'payments',item.id));
+   await deleteDoc(doc(db,'tenants',uid));
   }
   await deleteDoc(doc(db,'publicTenants',roomId));
   await deleteDoc(doc(db,'rooms',roomId));
   await loadOwner();
-  alert('Room aur uske roomId se linked Firestore records permanently delete ho gaye.');
+  alert('Room aur linked Firestore records delete ho gaye. Firebase Authentication login account agar bana tha, woh alag se delete nahi hota.');
  }catch(e){alert('Delete complete nahi hua: '+e.message+'\nKuch records delete ho chuke ho sakte hain. Firestore mein check karein.');}
 }
 async function editRoom(roomId){
@@ -199,7 +206,7 @@ async function editRoom(roomId){
  const name=prompt('Room/tenant ka naya naam:',room.name||'');if(name===null)return;if(!name.trim()){alert('Naam khali nahi ho sakta.');return;}
  const phone=prompt('Phone number:',room.phone||'');if(phone===null)return;if(!/^[0-9+() -]{8,16}$/.test(phone.trim())){alert('Phone number check karein.');return;}
  const rentRaw=prompt('Monthly room rent (₹):',String(room.monthlyRent||0));if(rentRaw===null)return;const rent=Number(rentRaw);if(!Number.isFinite(rent)||rent<0){alert('Rent amount sahi dalein.');return;}
- const start=prompt('Rent start date (YYYY-MM-DD):',room.rentStartDate||'');if(start===null)return;if(start&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(start)){alert('Date YYYY-MM-DD format mein dalein.');return;}
+ const start=prompt('Rent start date (YYYY-MM-DD):',room.rentStartDate||'');if(start===null)return;if(start&&!/^\d{4}-\d{2}-\d{2}$/.test(start)){alert('Date YYYY-MM-DD format mein dalein.');return;}
  try{
   const {updateDoc}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
   const changes={name:name.trim(),phone:phone.trim(),monthlyRent:rent,rentStartDate:start};
@@ -222,7 +229,7 @@ $('tenantRole').onclick=()=>{if(userRole!=='tenant'){alert('Tenant account se lo
 $('ownerLoginOpen').onclick=()=>{gate.style.display='grid';$('emailInput').focus();};
 function safeText(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 $('publicSearchBtn').onclick=async()=>{const term=$('publicName').value.trim().toLowerCase(),box=$('publicResults');if(term.length<2){box.innerHTML='<p class="sub">Kam se kam 2 letters likhein.</p>';return;}box.innerHTML='<p class="sub">Searching...</p>';try{const snap=await getDocs(collection(db,'publicTenants'));const matches=snap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>(x.name||'').toLowerCase().includes(term));if(!matches.length){box.innerHTML='<p class="sub">Is naam ka record nahi mila.</p>';return;}box.innerHTML=matches.map(x=>'<button class="person" data-public-room="'+safeText(x.roomId)+'"><span>'+safeText(x.name)+'</span><span>View Bill →</span></button>').join('');box.querySelectorAll('[data-public-room]').forEach(b=>b.onclick=()=>showPublicBills(b.dataset.publicRoom,matches.find(x=>x.roomId===b.dataset.publicRoom)?.name||''));}catch(e){box.innerHTML='<p class="sub">Search error: '+safeText(e.message)+'</p>';}}; 
-async function showPublicBills(roomId,name){
+async function showPublicBills(roomId,name,rent=0,start=''){
  const box=$('publicResults');box.innerHTML='<p class="sub">Bills load ho rahe hain...</p>';
  try{
   const snap=await getDocs(query(collection(db,'bills'),where('roomId','==',roomId)));
@@ -234,7 +241,7 @@ async function showPublicBills(roomId,name){
   const monthRows=bills.map((b,i)=>'<div class="publicBill"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+(i+1)+'. '+safeText(b.month||'Bill month')+'</b><b>'+money(b.amount)+'</b></div><div class="sub">Previous reading: '+Number(b.previous||0)+' · Current reading: '+Number(b.current||0)+'</div><div class="sub">Units: '+Number(b.units||0)+' · Rate: '+money(b.rate)+'/unit</div><div class="sub"><b style="color:'+(b.status==='paid'?'#15966b':'#c34b43')+'">'+(b.status==='paid'?'PAID':'UNPAID')+'</b></div></div>').join('');
   box.innerHTML='<div id="publicPrintArea"><h3 style="text-align:center">ELECTRICITY BILL HISTORY</h3><div class="publicBill"><b>'+safeText(name)+'</b><div class="sub">Hisab shuru hua: '+safeText(firstMonth)+'</div><div class="summaryGrid"><div class="summaryTile"><small>Total months</small><strong>'+bills.length+'</strong></div><div class="summaryTile"><small>Paid months</small><strong>'+paidBills.length+'</strong></div><div class="summaryTile"><small>Pending months</small><strong>'+pendingBills.length+'</strong></div><div class="summaryTile"><small>Total pending</small><strong style="color:#c34b43">'+money(pending)+'</strong></div><div class="summaryTile"><small>Total paid</small><strong style="color:#15966b">'+money(paid)+'</strong></div><div class="summaryTile"><small>Total amount</small><strong>'+money(paid+pending)+'</strong></div></div></div><div style="margin-top:14px"><b>Month-wise hisaab</b>'+monthRows+'</div><div class="no-print billActions"><button class="printBtn" id="printPublicBill">Print History</button><a class="payBtn" href="https://wa.me/919766693078?text='+encodeURIComponent('Room Bills payment help. Name: '+name)+'" target="_blank" rel="noopener">Payment Help</a></div></div><button class="no-print" id="backToOptions" style="width:100%;margin-top:12px;background:#14243a">Back to Options</button>';
   $('printPublicBill').onclick=()=>window.print();
-  $('backToOptions').onclick=()=>{const room=rooms.find(r=>r.id===roomId)||{};showPublicOptions(roomId,name,room.monthlyRent||0,room.rentStartDate||'');};
+  $('backToOptions').onclick=()=>{showPublicOptions(roomId,name,rent,start);};
  }catch(e){box.innerHTML='<p class="sub">Bill load nahi hua: '+safeText(e.message)+'</p>';}
 }
 
@@ -262,7 +269,7 @@ function renderOwnerBillSearch(){
  $('allBills').innerHTML=roomsFound.length?roomsFound.map(x=>'<button class="card" data-owner-room="'+safeText(x.roomId)+'" style="display:block;width:100%;text-align:left;border:1px solid var(--line);background:#fff;color:var(--ink);padding:16px;border-radius:16px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center"><div><div class="room">'+safeText(x.roomName||'Room')+'</div><div class="sub">Complete payment history dekhne ke liye click karein</div></div><b style="color:var(--green)">View →</b></div></button>').join(''):'<div class="empty">Is naam ka koi record nahi mila.</div>';
  document.querySelectorAll('[data-owner-room]').forEach(btn=>btn.onclick=()=>showOwnerBillOptions(btn.dataset.ownerRoom));
 }
-function ownerPhone(roomId){let p=String(rooms.find(r=>r.id===roomId)?.phone||'').replace(/\\D/g,'');if(p.length===10)p='91'+p;return p;}
+function ownerPhone(roomId){let p=String(rooms.find(r=>r.id===roomId)?.phone||'').replace(/\D/g,'');if(p.length===10)p='91'+p;return p;}
 function ownerSubPage(html){$('allBills').innerHTML='<div id="ownerBillSubPage">'+html+'</div>';}
 function showOwnerBillOptions(roomId){
  const room=rooms.find(r=>r.id===roomId)||{};
@@ -309,7 +316,7 @@ function showOwnerMonthDetail(roomId,kind,x){
 }
 $('ownerBillSearch').oninput=renderOwnerBillSearch;renderOwnerBillSearch();};
 $('addRoomBtn').onclick=async()=>{try{const name=$('newRoomName').value.trim(),phone=$('newTenantPhone').value.trim(),monthlyRent=Number($('newRentAmount').value),rentStartDate=$('newRentStart').value;if(!name||!phone)throw Error('Name aur phone number bharein.');if(!/^[0-9+() -]{8,16}$/.test(phone))throw Error('Phone number check karein.');if(!(monthlyRent>0)||!rentStartDate)throw Error('Monthly rent aur start date bharein.');const data={name,phone,monthlyRent,rentStartDate,createdAt:serverTimestamp()};const ref=await addDoc(collection(db,'rooms'),data);await setDoc(doc(db,'publicTenants',ref.id),{name,roomId:ref.id,monthlyRent,rentStartDate,createdAt:serverTimestamp()});$('newRoomName').value='';$('newTenantPhone').value='';$('newRentAmount').value='';$('newRentStart').value='';await loadOwner();alert('Tenant aur monthly rent save ho gaya.');}catch(e){alert(e.message);}};
-function showPublicOptions(roomId,name,rent,start){const box=$('publicResults');box.innerHTML='<h3 style="margin:18px 0 5px">Namaste, '+safeText(name)+'</h3><p class="sub">Kya check karna chahte hain?</p><div class="serviceChoice"><button id="chooseElectric"><b>⚡ Check Electricity Bills</b><small>Meter reading aur electricity payment history</small></button><button id="chooseRent"><b>🏠 Check Room Rent</b><small>Monthly rent aur baki mahino ki details</small></button></div><button id="returnSearch" style="width:100%;margin-top:12px;background:#14243a">Back to Search</button>';$('chooseElectric').onclick=()=>showPublicBills(roomId,name);$('chooseRent').onclick=()=>showPublicRent(roomId,name,rent,start);$('returnSearch').onclick=()=>$('publicSearchBtn').click();}
+function showPublicOptions(roomId,name,rent,start){const box=$('publicResults');box.innerHTML='<h3 style="margin:18px 0 5px">Namaste, '+safeText(name)+'</h3><p class="sub">Kya check karna chahte hain?</p><div class="serviceChoice"><button id="chooseElectric"><b>⚡ Check Electricity Bills</b><small>Meter reading aur electricity payment history</small></button><button id="chooseRent"><b>🏠 Check Room Rent</b><small>Monthly rent aur baki mahino ki details</small></button></div><button id="returnSearch" style="width:100%;margin-top:12px;background:#14243a">Back to Search</button>';$('chooseElectric').onclick=()=>showPublicBills(roomId,name,rent,start);$('chooseRent').onclick=()=>showPublicRent(roomId,name,rent,start);$('returnSearch').onclick=()=>$('publicSearchBtn').click();}
 async function showPublicRent(roomId,name,rent,start){
  const box=$('publicResults');box.innerHTML='<p class="sub">Rent history load ho rahi hai...</p>';
  try{
