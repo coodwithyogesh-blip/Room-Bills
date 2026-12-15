@@ -63,12 +63,12 @@ main{padding:0 16px}.role-switch{display:flex;gap:5px;background:#e9edf3;padding
 <section id="addPage" class="page"><h2 class="page-title">Add meter reading</h2><p class="desc">Enter this month's room meter details.</p>
 <div class="form-card">
 <div class="field"><label>SELECT ROOM</label><select id="room"><option>Room 101</option><option>Room 102</option><option>Room 103</option><option>Room 104</option></select></div>
-<div class="two"><div class="field"><label>BILLING MONTH</label><input id="month" type="month" value="2026-12"></div><div class="field"><label>READING DATE</label><input id="date" type="date" value="2026-12-14"></div></div>
-<div class="two"><div class="field"><label>PREVIOUS READING</label><input id="previous" type="number" value="1250" min="0"></div><div class="field"><label>CURRENT READING</label><input id="current" type="number" value="1290" min="0"></div></div>
+<div class="two"><div class="field"><label>BILLING MONTH</label><input id="month" type="month"></div><div class="field"><label>READING DATE</label><input id="date" type="date" value="2026-12-14"></div></div>
+<div class="two"><div class="field"><label>PREVIOUS READING</label><input id="previous" type="number" value="0" min="0" readonly></div><div class="field"><label>CURRENT READING</label><input id="current" type="number" value="" min="0" placeholder="Current meter reading enter karein"></div></div>
 <div class="field"><label>PRICE PER UNIT (₹)</label><input id="rate" type="number" value="8" min="0" step=".01"></div>
-<div class="calculation"><div><small>Units consumed</small><b id="units">40 units</b></div><div style="text-align:right"><small>Bill amount</small><b id="amount">₹320</b></div></div>
+<div id="readingExistsNote" class="sub" style="margin:0 0 10px"></div><div class="calculation"><div><small>Units consumed</small><b id="units">40 units</b></div><div style="text-align:right"><small>Bill amount</small><b id="amount">₹320</b></div></div>
 <button class="primary" id="preview">Preview calculation</button>
-<div class="notice">Previous reading auto-fill and permanent saving will work after secure backend connection.</div>
+<div class="notice">Previous reading saved record se automatic aayegi. Current meter reading owner khud enter karega. Save karne par reading aur bill Firebase mein store honge.</div>
 </div></section>
 <section id="billsPage" class="page"><h2 class="page-title">Monthly bills</h2><p class="desc">Unpaid bills are shown first. Paid history remains available.</p>
 <div id="allBills" class="empty">Bills load ho rahe hain...</div>
@@ -142,11 +142,24 @@ async function loadOwner(){
  $('allBills').innerHTML=bills.length?bills.map(b=>card(b,true)).join(''):'<div class="empty">Abhi bills nahi hain.</div>';
  $('room').innerHTML=rooms.map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('');
  $('room').disabled=!rooms.length;
+ if(rooms.length){if(!$('month').value){$('month').value=new Date().toISOString().slice(0,7);}await autofillPrevious();}
  document.querySelectorAll('[data-approve]').forEach(btn=>btn.onclick=()=>approveBill(btn.dataset.approve));
 }
 async function autofillPrevious(){
- const roomId=$('room').value,month=$('month').value;if(!roomId||!month)return;
- try{const snap=await getDocs(query(collection(db,'readings'),where('roomId','==',roomId)));const prior=snap.docs.map(d=>d.data()).filter(x=>(x.month||'')<month).sort((a,b)=>(b.month||'').localeCompare(a.month||''))[0];$('previous').value=prior?Number(prior.current||0):0;const latest=snap.docs.map(d=>d.data()).filter(x=>(x.month||'')===month)[0];if(latest){$('current').value=latest.current||'';}else{$('current').value='';} $('units').textContent='0 units';$('amount').textContent='₹0';}catch(e){console.warn('Previous reading lookup:',e);}
+ const roomId=$('room').value,month=$('month').value;
+ $('current').value='';
+ if(!roomId||!month){$('previous').value='0';calc();return;}
+ try{
+  const snap=await getDocs(query(collection(db,'readings'),where('roomId','==',roomId)));
+  const records=snap.docs.map(d=>({id:d.id,...d.data()}));
+  const sameMonth=records.find(x=>(x.month||'')===month);
+  const prior=records.filter(x=>(x.month||'')<month).sort((a,b)=>(b.month||'').localeCompare(a.month||''))[0];
+  $('previous').value=prior?Number(prior.current||0):0;
+  if(sameMonth){$('current').value=Number(sameMonth.current||'');}
+  $('units').textContent='0 units';$('amount').textContent='₹0';calc();
+  if(sameMonth){$('readingExistsNote').textContent='Is month ki reading pehle se saved hai. Current reading update karke Save karne par duplicate bill nahi banega.';}
+  else{$('readingExistsNote').textContent=prior?'Previous reading latest saved record se li gayi hai.':'Is room ki pehli reading hai; previous reading 0 rakhi gayi hai.';}
+ }catch(e){console.warn('Previous reading lookup:',e);$('readingExistsNote').textContent='Previous reading load nahi hui: '+e.message;}
 }
 $('room').addEventListener('change',autofillPrevious);$('month').addEventListener('change',autofillPrevious);
 async function loadTenant(){
@@ -155,7 +168,7 @@ async function loadTenant(){
  $('tenantBills').innerHTML=bills.length?bills.map(b=>card(b,false)).join(''):'<div class="empty">Aapke account mein abhi bills nahi hain.</div>';
 }
 $('addRoomBtn').onclick=async()=>{try{const name=$('newRoomName').value.trim(),phone=$('newTenantPhone').value.trim();if(!name||!phone)throw Error('Name aur phone number dono bharein.');if(!/^[0-9+() -]{8,16}$/.test(phone))throw Error('Phone number check karein.');const roomRef=await addDoc(collection(db,'rooms'),{name,phone,createdAt:serverTimestamp()});await setDoc(doc(db,'publicTenants',roomRef.id),{name,roomId:roomRef.id,createdAt:serverTimestamp()});$('newRoomName').value='';$('newTenantPhone').value='';await loadOwner();alert('Name aur phone number save ho gaye.');}catch(e){alert(e.message);}};
-$('preview').onclick=async()=>{try{if(userRole!=='owner')throw Error('Sirf owner reading save kar sakta hai.');const roomId=$('room').value,room=rooms.find(r=>r.id===roomId);if(!room)throw Error('Pehle room add karein.');const month=$('month').value,date=$('date').value,previous=Number($('previous').value),current=Number($('current').value),rate=Number($('rate').value);if(!month||!date||current<previous||rate<0)throw Error('Reading details check karein.');const units=current-previous,amount=units*rate;const old=await getDocs(query(collection(db,'bills'),where('roomId','==',roomId),where('month','==',month)));if(!old.empty)throw Error('Is room ka bill is month ke liye pehle se hai.');await addDoc(collection(db,'readings'),{roomId,roomName:room.name,month,date,previous,current,units,rate,createdAt:serverTimestamp()});await addDoc(collection(db,'bills'),{roomId,roomName:room.name,month,units,rate,amount,status:'unpaid',createdAt:serverTimestamp()});alert('Meter reading aur bill Firebase mein save ho gaye.');await loadOwner();showPage('billsPage');}catch(e){alert('Save nahi hua: '+e.message);}};
+$('preview').onclick=async()=>{try{if(userRole!=='owner')throw Error('Sirf owner reading save kar sakta hai.');const roomId=$('room').value,room=rooms.find(r=>r.id===roomId);if(!room)throw Error('Pehle room add karein.');const month=$('month').value,date=$('date').value,previous=Number($('previous').value),current=Number($('current').value),rate=Number($('rate').value);if(!month||!date||!Number.isFinite(current)||current<previous||rate<0)throw Error('Current reading, date aur rate check karein.');const units=current-previous,amount=units*rate;const oldReading=await getDocs(query(collection(db,'readings'),where('roomId','==',roomId),where('month','==',month)));if(!oldReading.empty)throw Error('Is room ki reading is month ke liye pehle se saved hai. Duplicate bill banane se bachane ke liye save roka gaya.');const oldBill=await getDocs(query(collection(db,'bills'),where('roomId','==',roomId),where('month','==',month)));if(!oldBill.empty)throw Error('Is room ka bill is month ke liye pehle se hai.');await addDoc(collection(db,'readings'),{roomId,roomName:room.name,month,date,previous,current,units,rate,createdAt:serverTimestamp()});await addDoc(collection(db,'bills'),{roomId,roomName:room.name,month,units,rate,amount,status:'unpaid',createdAt:serverTimestamp()});alert('Meter reading aur bill Firebase mein save ho gaye.');await loadOwner();showPage('billsPage');}catch(e){alert('Save nahi hua: '+e.message);}};
 async function approveBill(id){try{await (async()=>{const {updateDoc}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');await updateDoc(doc(db,'bills',id),{status:'paid',approvedBy:currentUser.uid,approvedAt:serverTimestamp()});})();await loadOwner();}catch(e){alert('Approval failed: '+e.message);}}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 $('ownerRole').onclick=()=>{if(userRole!=='owner'){alert('Owner access required.');return;}$('ownerRole').classList.add('active');$('tenantRole').classList.remove('active');showPage('homePage');};
