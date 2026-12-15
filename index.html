@@ -355,20 +355,19 @@ async function showPublicRent(roomId,name,rent,start){
 }
 let publicSearchToken=0;
 async function searchPublicNames(){
- const term=$('publicName').value.trim().toLowerCase(),box=$('publicResults'),token=++publicSearchToken;
- if(!term){box.innerHTML='<p class="sub">Naam ke 1-2 letters likhte hi matching names dikhne lagenge.</p>';return;}
- box.innerHTML='<p class="sub">Names search ho rahe hain...</p>';
+ const term=$('publicName').value.trim().replace(/\\s+/g,' ').toLowerCase(),box=$('publicResults'),token=++publicSearchToken;
+ if(!term){box.innerHTML='<p class="sub">Apna poora naam likhkar Search Name dabayein.</p>';return;}
+ box.innerHTML='<p class="sub">Exact name search ho raha hai...</p>';
  try{
   const snap=await getDocs(collection(db,'publicTenants'));
   if(token!==publicSearchToken)return;
-  const matches=snap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>(x.name||'').toLowerCase().includes(term)).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
-  if(!matches.length){box.innerHTML='<p class="sub">Is text se koi naam match nahi hua. Naam ke kuch aur letters try karein.</p>';return;}
-  box.innerHTML='<p class="sub">'+matches.length+' matching name(s) — apna naam select karein:</p>'+matches.map(x=>'<button class="person" data-public-room="'+safeText(x.roomId)+'"><span>'+safeText(x.name)+'</span><span>Select →</span></button>').join('');
+  const matches=snap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>(x.name||'').trim().replace(/\\s+/g,' ').toLowerCase()===term);
+  if(!matches.length){box.innerHTML='<p class="sub">Poora naam match nahi hua. Owner ke paas saved naam bilkul waise hi likhein.</p>';return;}
+  box.innerHTML=matches.map(x=>'<button class="person" data-public-room="'+safeText(x.roomId)+'"><span>'+safeText(x.name)+'</span><span>Select →</span></button>').join('');
   box.querySelectorAll('[data-public-room]').forEach(b=>b.onclick=()=>{const x=matches.find(x=>x.roomId===b.dataset.publicRoom);if(x)showPublicOptions(x.roomId,x.name,x.monthlyRent||0,x.rentStartDate||'');});
  }catch(e){if(token===publicSearchToken)box.innerHTML='<p class="sub">Search error: '+safeText(e.message)+'</p>';}
 }
 $('publicSearchBtn').onclick=searchPublicNames;
-$('publicName').addEventListener('input',searchPublicNames);
 </script>
 
 </body></html>
