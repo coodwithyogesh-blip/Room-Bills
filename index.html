@@ -24,13 +24,12 @@ main{padding:0 16px}.role-switch{display:flex;gap:5px;background:#e9edf3;padding
 <main>
 <div class="role-switch"><button id="ownerRole" class="active">Owner App</button><button id="tenantRole">Tenant App</button></div>
 <section id="homePage" class="page active">
-<div class="hero"><small>TOTAL PENDING AMOUNT</small><div class="money">₹1,600</div><div class="hero-foot"><div>Unpaid bills<b>02</b></div><div>Rooms<b>04</b></div><div>Billing month<b>Dec 2026</b></div></div></div>
+<div class="hero"><small>TOTAL PENDING AMOUNT</small><div class="money" id="pendingTotal">₹0</div><div class="hero-foot"><div>Unpaid bills<b id="unpaidCount">0</b></div><div>Rooms<b id="roomCount">0</b></div><div>Billing month<b id="billingMonth">—</b></div></div></div>
 <div class="section-head"><h2>Quick actions</h2><span>OWNER PANEL</span></div>
 <div class="quick"><button data-page="addPage"><i>＋</i>Add reading</button><button data-page="billsPage"><i>▤</i>All bills</button><button data-page="tenantPage"><i>♙</i>Tenant view</button></div>
 <div class="section-head"><h2>Pending payments</h2><span>VIEW ALL</span></div>
-<div class="card"><div class="bill-row"><div><div class="room">Room 103</div><div class="sub">November 2026 · 100 units</div></div><div><div class="amount">₹800</div><span class="pill">NOT PAID</span></div></div></div>
-<div class="card"><div class="bill-row"><div><div class="room">Room 103</div><div class="sub">December 2026 · 100 units</div></div><div><div class="amount">₹800</div><span class="pill">NOT PAID</span></div></div></div>
-<div class="notice">Sample dashboard only. Demo figures are not real tenant records.</div>
+<div id="pendingList" class="empty">Firebase se bills load ho rahe hain...</div>
+<div class="form-card" style="margin-top:14px"><h2 style="font-size:15px;margin:0 0 12px">Add room / tenant</h2><div class="field"><label>ROOM NAME</label><input id="newRoomName" placeholder="Room 101"></div><div class="field"><label>TENANT FIREBASE UID</label><input id="newTenantUid" placeholder="Tenant OTP login ke baad UID milega"></div><button class="primary" id="addRoomBtn">Save room and tenant</button><div class="notice">Tenant pehle apne mobile se OTP login kare. Uska UID screen par milega. Phir yahan add karein.</div></div>
 </section>
 <section id="addPage" class="page"><h2 class="page-title">Add meter reading</h2><p class="desc">Enter this month's room meter details.</p>
 <div class="form-card">
@@ -43,11 +42,10 @@ main{padding:0 16px}.role-switch{display:flex;gap:5px;background:#e9edf3;padding
 <div class="notice">Previous reading auto-fill and permanent saving will work after secure backend connection.</div>
 </div></section>
 <section id="billsPage" class="page"><h2 class="page-title">Monthly bills</h2><p class="desc">Unpaid bills are shown first. Paid history remains available.</p>
-<div class="card"><div class="bill-row"><div><div class="room">Room 103</div><div class="sub">November 2026</div></div><div style="text-align:right"><div class="amount">₹800</div><span class="pill">NOT PAID</span></div></div></div>
-<div class="card"><div class="bill-row"><div><div class="room">Room 103</div><div class="sub">December 2026</div></div><div style="text-align:right"><div class="amount">₹800</div><span class="pill">NOT PAID</span></div></div></div>
+<div id="allBills" class="empty">Bills load ho rahe hain...</div>
 <div class="notice">Only owner approval can change a bill to PAID. Paid amounts are excluded from pending total.</div>
 </section>
-<section id="tenantPage" class="page"><h2 class="page-title">Tenant portal</h2><p class="desc">Tenant account access will show only that tenant's bills.</p><div class="form-card"><div class="field"><label>ROOM ID</label><input placeholder="e.g. Room 101"></div><div class="field"><label>PRIVATE PIN</label><input type="password" placeholder="Secure PIN sign-in not active yet" disabled></div><button class="primary" disabled>Tenant login coming soon</button><div class="notice">A tenant must sign in securely. Name-only public bill search will not be used.</div></div></section>
+<section id="tenantPage" class="page"><h2 class="page-title">Tenant portal</h2><p class="desc">Tenant account access will show only that tenant's bills.</p><div id="tenantBills" class="empty">Aapke bills yahan dikhaye jayenge.</div></section>
 </main>
 <nav class="bottom"><button class="active" data-page="homePage"><span>⌂</span>Home</button><button data-page="addPage"><span>＋</span>Reading</button><button data-page="billsPage"><span>▤</span>Bills</button><button data-page="tenantPage"><span>♙</span>Tenant</button></nav>
 </div>
@@ -83,31 +81,52 @@ $('preview').onclick=()=>alert('Calculation preview only. No bill has been saved
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, RecaptchaVerifier, signInWithPhoneNumber, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 const firebaseConfig={apiKey:"AIzaSyD2jU1yh1BBuzJJA4096lG2EWOHx-LI5vU",authDomain:"room-bills-63788.firebaseapp.com",projectId:"room-bills-63788",storageBucket:"room-bills-63788.firebasestorage.app",messagingSenderId:"10003379379",appId:"1:10003379379:web:13c0f51aaf3cdca2c96cc6"};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const gate=document.getElementById('authGate'),msg=document.getElementById('authMsg'),otpArea=document.getElementById('otpArea');
-let confirmation=null,recaptcha=null;
-function say(t){msg.textContent=t}
+let confirmation=null,recaptcha=null,currentUser=null,userRole=null,rooms=[];
+const $=id=>document.getElementById(id), say=t=>msg.textContent=t;
 function setupCaptcha(){if(recaptcha)recaptcha.clear();recaptcha=new RecaptchaVerifier(auth,'recaptcha-container',{size:'normal'});}
-document.getElementById('sendOtp').addEventListener('click',async()=>{
- const phone=document.getElementById('phoneInput').value.trim();
- if(!/^\+[1-9]\d{7,14}$/.test(phone)){say('Country code ke saath number likhein, jaise +919XXXXXXXXX');return;}
- try{say('OTP bheja ja raha hai...');setupCaptcha();confirmation=await signInWithPhoneNumber(auth,phone,recaptcha);otpArea.style.display='block';say('OTP bhej diya gaya hai. SMS check karein.');}
- catch(e){say('OTP nahi bheja ja saka: '+e.message);if(recaptcha){recaptcha.clear();recaptcha=null;}}
-});
-document.getElementById('verifyOtp').addEventListener('click',async()=>{
- try{if(!confirmation)throw new Error('Pehle Send OTP dabayein.');say('OTP verify ho raha hai...');const result=await confirmation.confirm(document.getElementById('otpInput').value.trim());await routeUser(result.user);}
- catch(e){say('Verification failed: '+e.message);}
-});
+$('sendOtp').onclick=async()=>{const phone=$('phoneInput').value.trim();if(!/^\+[1-9]\d{7,14}$/.test(phone)){say('Country code ke saath number likhein.');return;}try{say('OTP bheja ja raha hai...');setupCaptcha();confirmation=await signInWithPhoneNumber(auth,phone,recaptcha);otpArea.style.display='block';say('OTP SMS bhej diya gaya hai.');}catch(e){say('OTP error: '+e.message);}};
+$('verifyOtp').onclick=async()=>{try{if(!confirmation)throw Error('Pehle Send OTP dabayein.');const result=await confirmation.confirm($('otpInput').value.trim());await routeUser(result.user);}catch(e){say('OTP verify nahi hua: '+e.message);}};
 async function routeUser(user){
- const admin=await getDoc(doc(db,'admins',user.uid));
- if(admin.exists() && admin.data().active===true){gate.style.display='none';document.querySelector('.app').style.display='block';document.getElementById('ownerRole').click();return;}
- const tenant=await getDoc(doc(db,'tenants',user.uid));
- if(tenant.exists() && tenant.data().active===true){gate.style.display='none';document.querySelector('.app').style.display='block';document.getElementById('tenantRole').click();return;}
- say('OTP verified, lekin account ko abhi access nahi mila.\nYour Firebase UID: '+user.uid+'\nOwner setup ke liye Firebase Console → Firestore Database → admins collection → document ID mein ye UID add karein, field active (boolean) = true. Uske baad page reload karein.');
+ currentUser=user;
+ const a=await getDoc(doc(db,'admins',user.uid));
+ if(a.exists()&&a.data().active===true){userRole='owner';gate.style.display='none';document.querySelector('.app').style.display='block';$('ownerRole').classList.add('active');$('tenantRole').classList.remove('active');await loadOwner();return;}
+ const t=await getDoc(doc(db,'tenants',user.uid));
+ if(t.exists()&&t.data().active===true){userRole='tenant';gate.style.display='none';document.querySelector('.app').style.display='block';$('tenantRole').classList.add('active');$('ownerRole').classList.remove('active');showPage('tenantPage');await loadTenant();return;}
+ say('OTP verified, access abhi assign nahi hai.\nYour Firebase UID: '+user.uid+'\nOwner: Firestore admins / document ID = UID / active = true.\nTenant: owner ko ye UID dein taaki woh room assign kar sake.');
 }
-onAuthStateChanged(auth,async user=>{if(user){try{await routeUser(user)}catch(e){say('Database setup pending: '+e.message)}}});
+onAuthStateChanged(auth,async u=>{if(u){try{await routeUser(u)}catch(e){say('Firestore setup error: '+e.message)}}});
+function money(n){return '₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});}
+function card(b,ownerView=false){return '<div class="card"><div class="bill-row"><div><div class="room">'+(b.roomName||'Room')+'</div><div class="sub">'+(b.month||'')+' · '+(b.units||0)+' units</div></div><div style="text-align:right"><div class="amount">'+money(b.amount)+'</div><span class="pill '+(b.status==='paid'?'paid':'')+'">'+(b.status==='paid'?'PAID':'NOT PAID')+'</span>'+(ownerView&&b.status!=='paid'?'<button data-approve="'+b.id+'" style="display:block;margin-top:8px;border:0;border-radius:8px;padding:8px;background:#15966b;color:#fff;font-weight:800">Approve payment</button>':'')+'</div></div></div>';}
+async function loadOwner(){
+ const [rs,bs]=await Promise.all([getDocs(collection(db,'rooms')),getDocs(collection(db,'bills'))]);
+ rooms=rs.docs.map(d=>({id:d.id,...d.data()}));
+ const bills=bs.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.month||'').localeCompare(a.month||''));
+ const unpaid=bills.filter(b=>b.status!=='paid');
+ $('pendingTotal').textContent=money(unpaid.reduce((s,b)=>s+Number(b.amount||0),0));
+ $('unpaidCount').textContent=unpaid.length;$('roomCount').textContent=rooms.length;
+ $('billingMonth').textContent=new Date().toLocaleString('en-IN',{month:'short',year:'numeric'});
+ $('pendingList').innerHTML=unpaid.length?unpaid.map(b=>card(b,true)).join(''):'<div class="empty">Koi pending bill nahi hai.</div>';
+ $('allBills').innerHTML=bills.length?bills.map(b=>card(b,true)).join(''):'<div class="empty">Abhi bills nahi hain.</div>';
+ $('room').innerHTML=rooms.map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('');
+ $('room').disabled=!rooms.length;
+ document.querySelectorAll('[data-approve]').forEach(btn=>btn.onclick=()=>approveBill(btn.dataset.approve));
+}
+async function loadTenant(){
+ const q=query(collection(db,'bills'),where('tenantUid','==',currentUser.uid));
+ const snap=await getDocs(q),bills=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.month||'').localeCompare(a.month||''));
+ $('tenantBills').innerHTML=bills.length?bills.map(b=>card(b,false)).join(''):'<div class="empty">Aapke account mein abhi bills nahi hain.</div>';
+}
+$('addRoomBtn').onclick=async()=>{try{const name=$('newRoomName').value.trim(),uid=$('newTenantUid').value.trim();if(!name||!uid)throw Error('Room name aur tenant UID dono bharein.');const tenant=await getDoc(doc(db,'tenants',uid));if(!tenant.exists())throw Error('Tenant pehle OTP login kare; phir uska UID enter karein.');await addDoc(collection(db,'rooms'),{name,tenantUid:uid,createdAt:serverTimestamp()});await setDoc(doc(db,'tenants',uid),{active:true,roomName:name,updatedAt:serverTimestamp()},{merge:true});$('newRoomName').value='';$('newTenantUid').value='';await loadOwner();alert('Room assign ho gaya.');}catch(e){alert(e.message);}};
+$('preview').onclick=async()=>{try{if(userRole!=='owner')throw Error('Sirf owner reading save kar sakta hai.');const roomId=$('room').value,room=rooms.find(r=>r.id===roomId);if(!room)throw Error('Pehle room add karein.');const month=$('month').value,date=$('date').value,previous=Number($('previous').value),current=Number($('current').value),rate=Number($('rate').value);if(!month||!date||current<previous||rate<0)throw Error('Reading details check karein.');const units=current-previous,amount=units*rate;const old=await getDocs(query(collection(db,'bills'),where('roomId','==',roomId),where('month','==',month)));if(!old.empty)throw Error('Is room ka bill is month ke liye pehle se hai.');await addDoc(collection(db,'readings'),{roomId,roomName:room.name,month,date,previous,current,units,rate,createdAt:serverTimestamp()});await addDoc(collection(db,'bills'),{roomId,roomName:room.name,tenantUid:room.tenantUid,month,units,rate,amount,status:'unpaid',createdAt:serverTimestamp()});alert('Meter reading aur bill Firebase mein save ho gaye.');await loadOwner();showPage('billsPage');}catch(e){alert('Save nahi hua: '+e.message);}};
+async function approveBill(id){try{await (async()=>{const {updateDoc}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');await updateDoc(doc(db,'bills',id),{status:'paid',approvedBy:currentUser.uid,approvedAt:serverTimestamp()});})();await loadOwner();}catch(e){alert('Approval failed: '+e.message);}}
+document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
+$('ownerRole').onclick=()=>{if(userRole!=='owner'){alert('Owner access required.');return;}$('ownerRole').classList.add('active');$('tenantRole').classList.remove('active');showPage('homePage');};
+$('tenantRole').onclick=()=>{if(userRole!=='tenant'){alert('Tenant account se login karein.');return;}$('tenantRole').classList.add('active');$('ownerRole').classList.remove('active');showPage('tenantPage');};
+window.showPage=id=>{['homePage','addPage','billsPage','tenantPage'].forEach(p=>$(p).classList.toggle('active',p===id));document.querySelectorAll('.bottom button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));};
 </script>
 
 </body></html>
