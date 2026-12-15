@@ -232,8 +232,12 @@ $('publicSearchBtn').onclick=async()=>{const term=$('publicName').value.trim().t
 async function showPublicBills(roomId,name,rent=0,start=''){
  const box=$('publicResults');box.innerHTML='<p class="sub">Bills load ho rahe hain...</p>';
  try{
-  const snap=await getDocs(query(collection(db,'bills'),where('roomId','==',roomId)));
-  const bills=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.month||'').localeCompare(b.month||''));
+  const [snap,readingSnap]=await Promise.all([
+   getDocs(query(collection(db,'bills'),where('roomId','==',roomId))),
+   getDocs(query(collection(db,'readings'),where('roomId','==',roomId)))
+  ]);
+  const readingsByMonth=new Map(readingSnap.docs.map(d=>{const x=d.data();return [x.month,x];}));
+  const bills=snap.docs.map(d=>{const bill={id:d.id,...d.data()};return {...(readingsByMonth.get(bill.month)||{}),...bill,id:d.id};}).sort((a,b)=>(a.month||'').localeCompare(b.month||''));
   if(!bills.length){box.innerHTML='<p class="sub">'+safeText(name)+' ke liye abhi bill nahi bana hai.</p><button id="backToSearch" style="width:100%;margin-top:12px">Back to Search</button>';$('backToSearch').onclick=()=>$('publicSearchBtn').click();return;}
   const paidBills=bills.filter(b=>b.status==='paid'),pendingBills=bills.filter(b=>b.status!=='paid');
   const paid=paidBills.reduce((n,b)=>n+Number(b.amount||0),0),pending=pendingBills.reduce((n,b)=>n+Number(b.amount||0),0);
@@ -257,7 +261,7 @@ document.head.appendChild(rentStyle);
 function rentDatePlus(iso,n){const [y,m,d]=iso.split('-').map(Number);const dt=new Date(y,m-1+n,1);const last=new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate();dt.setDate(Math.min(d,last));return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');}
 function rentDateLabel(iso){return new Date(iso+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});}
 function getDueRentPeriods(start,amount){const a=[];if(!start||!(Number(amount)>0))return a;const today=new Date();today.setHours(0,0,0,0);for(let n=0;n<600;n++){const from=rentDatePlus(start,n),to=rentDatePlus(start,n+1);if(new Date(to+'T00:00:00')>today)break;a.push({periodStart:from,periodEnd:to,periodKey:from+'_'+to,month:rentDateLabel(from)+' – '+rentDateLabel(to),amount:Number(amount)});}return a;}
-async function createRentRecords(){const s=await getDocs(collection(db,'rents'));const keys=new Set(s.docs.map(d=>d.data().roomId+'|'+d.data().periodKey));for(const room of rooms){if(!room.rentStartDate||!(Number(room.monthlyRent)>0))continue;for(const p of getDueRentPeriods(room.rentStartDate,room.monthlyRent)){const key=room.id+'_'+p.periodKey;if(keys.has(p.periodKey+'|'+room.id))continue;await setDoc(doc(db,'rents',key),{roomId:room.id,roomName:room.name,...p,status:'unpaid',createdAt:serverTimestamp()});keys.add(p.periodKey+'|'+room.id);}}}
+async function createRentRecords(){const s=await getDocs(collection(db,'rents'));const keys=new Set(s.docs.map(d=>d.data().roomId+'|'+d.data().periodKey));for(const room of rooms){if(!room.rentStartDate||!(Number(room.monthlyRent)>0))continue;for(const p of getDueRentPeriods(room.rentStartDate,room.monthlyRent)){const key=room.id+'_'+p.periodKey;if(keys.has(room.id+'|'+p.periodKey))continue;await setDoc(doc(db,'rents',key),{roomId:room.id,roomName:room.name,...p,status:'unpaid',createdAt:serverTimestamp()});keys.add(room.id+'|'+p.periodKey);}}}
 function rentCardView(x){return '<div class="card"><div class="bill-row"><div><div class="room">'+safeText(x.roomName||'Room')+'</div><div class="sub">'+safeText(x.month||'')+' · Room rent</div></div><div style="text-align:right"><div class="amount">'+money(x.amount)+'</div><span class="pill '+(x.status==='paid'?'paid':'')+'">'+(x.status==='paid'?'PAID':'PENDING')+'</span>'+(x.status==='paid'?'':'<button data-rent-approve="'+x.id+'" style="display:block;margin-top:8px;border:0;border-radius:8px;padding:8px;background:#15966b;color:#fff;font-weight:800">Approve rent</button>')+'</div></div></div>';}
 async function approveRentPayment(id){try{const {updateDoc}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');await updateDoc(doc(db,'rents',id),{status:'paid',approvedBy:currentUser.uid,approvedAt:serverTimestamp()});await loadOwner();return true;}catch(e){alert('Rent approval failed: '+e.message);return false;}}
 const originalLoadOwner=loadOwner;
