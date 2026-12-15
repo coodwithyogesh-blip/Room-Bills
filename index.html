@@ -155,7 +155,7 @@ async function autofillPrevious(){
   const sameMonth=records.find(x=>(x.month||'')===month);
   const prior=records.filter(x=>(x.month||'')<month).sort((a,b)=>(b.month||'').localeCompare(a.month||''))[0];
   $('previous').value=prior?Number(prior.current||0):0;
-  if(sameMonth){$('current').value=Number(sameMonth.current||'');}
+  if(sameMonth){$('current').value='';}
   $('units').textContent='0 units';$('amount').textContent='₹0';calc();
   if(sameMonth){$('readingExistsNote').textContent='Is month ki reading pehle se saved hai. Current reading update karke Save karne par duplicate bill nahi banega.';}
   else{$('readingExistsNote').textContent=prior?'Previous reading latest saved record se li gayi hai.':'Is room ki pehli reading hai; previous reading 0 rakhi gayi hai.';}
