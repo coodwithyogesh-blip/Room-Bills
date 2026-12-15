@@ -29,7 +29,7 @@ main{padding:0 16px}.role-switch{display:flex;gap:5px;background:#e9edf3;padding
 <div class="quick"><button data-page="addPage"><i>＋</i>Add reading</button><button data-page="billsPage"><i>▤</i>All bills</button><button data-page="tenantPage"><i>♙</i>Tenant view</button></div>
 <div class="section-head"><h2>Pending payments</h2><span>VIEW ALL</span></div>
 <div id="pendingList" class="empty">Firebase se bills load ho rahe hain...</div>
-<div class="form-card" style="margin-top:14px"><h2 style="font-size:15px;margin:0 0 12px">Add room / tenant</h2><div class="field"><label>ROOM NAME</label><input id="newRoomName" placeholder="Room 101"></div><div class="field"><label>TENANT FIREBASE UID</label><input id="newTenantUid" placeholder="Tenant OTP login ke baad UID milega"></div><button class="primary" id="addRoomBtn">Save room and tenant</button><div class="notice">Tenant pehle email/password se account banaye aur login kare. Uska Firebase UID yahan add karein.</div></div>
+<div class="form-card" style="margin-top:14px"><h2 style="font-size:15px;margin:0 0 12px">Add room / tenant</h2><div class="field"><label>ROOM NAME</label><input id="newRoomName" placeholder="Room 101"></div><div class="field"><label>TENANT FIREBASE UID</label><input id="newTenantUid" placeholder="Tenant Firebase UID"></div><button class="primary" id="addRoomBtn">Save room and tenant</button><div class="notice">Tenant ka account Firebase Authentication mein owner/admin pehle create kare. Uska Firebase UID yahan add karein.</div></div>
 </section>
 <section id="addPage" class="page"><h2 class="page-title">Add meter reading</h2><p class="desc">Enter this month's room meter details.</p>
 <div class="form-card">
@@ -75,13 +75,12 @@ $('preview').onclick=()=>alert('Calculation preview only. No bill has been saved
 <label for="emailInput">Email address</label><input id="emailInput" type="email" placeholder="name@example.com" autocomplete="username" />
 <label for="passwordInput">Password</label><input id="passwordInput" type="password" placeholder="Password" autocomplete="current-password" />
 <button id="loginBtn">Login</button>
-<button id="signupBtn" style="background:#e9f7f1;color:#126c4e">Create account</button>
 <button id="logoutBtn" style="display:none;background:#687487">Logout</button>
 <div id="authMsg"></div>
 </div></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 const firebaseConfig={apiKey:"AIzaSyD2jU1yh1BBuzJJA4096lG2EWOHx-LI5vU",authDomain:"room-bills-63788.firebaseapp.com",projectId:"room-bills-63788",storageBucket:"room-bills-63788.firebasestorage.app",messagingSenderId:"10003379379",appId:"1:10003379379:web:13c0f51aaf3cdca2c96cc6"};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
@@ -90,7 +89,6 @@ let currentUser=null,userRole=null,rooms=[];
 const $=id=>document.getElementById(id), say=t=>msg.textContent=t;
 function credentials(){const email=$('emailInput').value.trim().toLowerCase(),password=$('passwordInput').value;if(!email||!password)throw Error('Email aur password dono bharein.');if(password.length<6)throw Error('Password kam se kam 6 characters ka hona chahiye.');return {email,password};}
 $('loginBtn').onclick=async()=>{try{const c=credentials();say('Login ho raha hai...');await signInWithEmailAndPassword(auth,c.email,c.password);}catch(e){say('Login error: '+e.message);}};
-$('signupBtn').onclick=async()=>{try{const c=credentials();say('Account ban raha hai...');await createUserWithEmailAndPassword(auth,c.email,c.password);}catch(e){say('Signup error: '+e.message);}};
 $('logoutBtn').onclick=async()=>{await signOut(auth);gate.style.display='grid';document.querySelector('.app').style.display='none';$('logoutBtn').style.display='none';say('Logout ho gaya.');};
 async function routeUser(user){
  currentUser=user;
