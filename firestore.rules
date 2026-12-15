@@ -4,6 +4,7 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isOwner() {
       return signedIn()
+        && request.auth.token.phone_number == '+919699276869'
         && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
         && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
     }
@@ -12,33 +13,24 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/tenants/$(request.auth.uid))
         && get(/databases/$(database)/documents/tenants/$(request.auth.uid)).data.active == true;
     }
-
     match /admins/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
-      // Admin authorization must be provisioned manually in Firebase Console.
       allow write: if false;
     }
     match /tenants/{uid} {
       allow read: if (signedIn() && request.auth.uid == uid) || isOwner();
       allow create, update, delete: if isOwner();
     }
-    match /rooms/{roomId} {
-      allow read, write: if isOwner();
-    }
-    match /readings/{readingId} {
-      allow read, write: if isOwner();
-    }
+    match /rooms/{roomId} { allow read, write: if isOwner(); }
+    match /readings/{readingId} { allow read, write: if isOwner(); }
     match /bills/{billId} {
       allow read: if isOwner() || (isTenant() && resource.data.tenantUid == request.auth.uid);
       allow create, update, delete: if isOwner();
     }
     match /payments/{paymentId} {
       allow read: if isOwner() || (isTenant() && resource.data.tenantUid == request.auth.uid);
-      // Only the owner can approve or change payment records.
       allow create, update, delete: if isOwner();
     }
-    match /{document=**} {
-      allow read, write: if false;
-    }
+    match /{document=**} { allow read, write: if false; }
   }
 }
