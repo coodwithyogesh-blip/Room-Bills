@@ -96,8 +96,7 @@ tenant.onclick=()=>{tenant.classList.add('active');owner.classList.remove('activ
 const $=id=>document.getElementById(id);
 function calc(){let p=Number($('previous').value||0),c=Number($('current').value||0),ok=$('current').value!==''&&c>=p;let u=ok?c-p:0;$('units').textContent=ok?u+' units':($('current').value!==''?'Invalid':'0 units');$('preview').disabled=!ok;}
 ['previous','current'].forEach(id=>$(id).addEventListener('input',calc));calc();
-$('preview').onclick=()=>alert('Owner login ke baad reading save karein.');}catch(e){alert('Bills generate nahi hue: '+e.message);}finally{btn.disabled=false;if(btn.dataset.confirm==='yes')btn.textContent='Confirm and generate bills';else btn.textContent='Calculate and generate all room bills';}};
-loadReadingSummary();
+$('preview').onclick=()=>alert('Owner login ke baad reading save karein.');
 </script>
 <style>
 #authGate{position:fixed;inset:0;z-index:999;background:#f5f7fb;display:none;place-items:center;padding:20px}
