@@ -62,4 +62,52 @@ const $=id=>document.getElementById(id);
 function calc(){let p=Number($('previous').value||0),c=Number($('current').value||0),r=Number($('rate').value||0),ok=c>=p;let u=ok?c-p:0;$('units').textContent=ok?u+' units':'Invalid';$('amount').textContent=ok?'₹'+(u*r).toLocaleString('en-IN',{maximumFractionDigits:2}):'—';$('preview').disabled=!ok;}
 ['previous','current','rate'].forEach(id=>$(id).addEventListener('input',calc));calc();
 $('preview').onclick=()=>alert('Calculation preview only. No bill has been saved.');
-</script></body></html>
+</script>
+<style>
+#authGate{position:fixed;inset:0;z-index:999;background:#f5f7fb;display:grid;place-items:center;padding:20px}
+#authBox{width:min(440px,100%);background:#fff;border:1px solid #edf0f5;border-radius:22px;padding:22px;box-shadow:0 12px 40px #14243a12}
+#authBox h2{margin:0 0 6px;font-size:22px}#authBox p{font-size:13px;color:#687487;line-height:1.5}
+#authBox input{width:100%;padding:13px;border:1px solid #dfe5ed;border-radius:11px;font:inherit;margin:7px 0 12px}
+#authBox button{width:100%;border:0;border-radius:11px;padding:13px;background:#15966b;color:#fff;font-weight:800;margin-top:8px}
+#authMsg{white-space:pre-wrap;font-size:12px;color:#a13d35;margin-top:12px;overflow-wrap:anywhere}
+#appShell{display:none}
+</style>
+<div id="authGate"><div id="authBox">
+<h2>Room Bills Login</h2><p>Owner ya tenant mobile number se OTP verify karke login karein.</p>
+<label for="phoneInput">Mobile number</label><input id="phoneInput" type="tel" value="+919699276869" autocomplete="tel" />
+<div id="recaptcha-container"></div>
+<button id="sendOtp">Send OTP</button>
+<div id="otpArea" style="display:none"><label for="otpInput">OTP</label><input id="otpInput" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit OTP"/><button id="verifyOtp">Verify OTP</button></div>
+<div id="authMsg"></div>
+</div></div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, RecaptchaVerifier, signInWithPhoneNumber, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+const firebaseConfig={apiKey:"AIzaSyD2jU1yh1BBuzJJA4096lG2EWOHx-LI5vU",authDomain:"room-bills-63788.firebaseapp.com",projectId:"room-bills-63788",storageBucket:"room-bills-63788.firebasestorage.app",messagingSenderId:"10003379379",appId:"1:13c0f51aaf3cdca2c96cc6:web:13c0f51aaf3cdca2c96cc6"};
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+const gate=document.getElementById('authGate'),msg=document.getElementById('authMsg'),otpArea=document.getElementById('otpArea');
+let confirmation=null,recaptcha=null;
+function say(t){msg.textContent=t}
+function setupCaptcha(){if(recaptcha)recaptcha.clear();recaptcha=new RecaptchaVerifier(auth,'recaptcha-container',{size:'normal'});}
+document.getElementById('sendOtp').addEventListener('click',async()=>{
+ const phone=document.getElementById('phoneInput').value.trim();
+ if(!/^\+[1-9]\d{7,14}$/.test(phone)){say('Country code ke saath number likhein, jaise +919XXXXXXXXX');return;}
+ try{say('OTP bheja ja raha hai...');setupCaptcha();confirmation=await signInWithPhoneNumber(auth,phone,recaptcha);otpArea.style.display='block';say('OTP bhej diya gaya hai. SMS check karein.');}
+ catch(e){say('OTP nahi bheja ja saka: '+e.message);if(recaptcha){recaptcha.clear();recaptcha=null;}}
+});
+document.getElementById('verifyOtp').addEventListener('click',async()=>{
+ try{if(!confirmation)throw new Error('Pehle Send OTP dabayein.');say('OTP verify ho raha hai...');const result=await confirmation.confirm(document.getElementById('otpInput').value.trim());await routeUser(result.user);}
+ catch(e){say('Verification failed: '+e.message);}
+});
+async function routeUser(user){
+ const admin=await getDoc(doc(db,'admins',user.uid));
+ if(admin.exists() && admin.data().active===true){gate.style.display='none';document.querySelector('.app').style.display='block';document.getElementById('ownerRole').click();return;}
+ const tenant=await getDoc(doc(db,'tenants',user.uid));
+ if(tenant.exists() && tenant.data().active===true){gate.style.display='none';document.querySelector('.app').style.display='block';document.getElementById('tenantRole').click();return;}
+ say('OTP verified, lekin account ko abhi access nahi mila.\nYour Firebase UID: '+user.uid+'\nOwner setup ke liye Firebase Console → Firestore Database → admins collection → document ID mein ye UID add karein, field active (boolean) = true. Uske baad page reload karein.');
+}
+onAuthStateChanged(auth,async user=>{if(user){try{await routeUser(user)}catch(e){say('Database setup pending: '+e.message)}}});
+</script>
+
+</body></html>
