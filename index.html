@@ -84,7 +84,7 @@ $('preview').onclick=()=>alert('Calculation preview only. No bill has been saved
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, RecaptchaVerifier, signInWithPhoneNumber, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-const firebaseConfig={apiKey:"AIzaSyD2jU1yh1BBuzJJA4096lG2EWOHx-LI5vU",authDomain:"room-bills-63788.firebaseapp.com",projectId:"room-bills-63788",storageBucket:"room-bills-63788.firebasestorage.app",messagingSenderId:"10003379379",appId:"1:13c0f51aaf3cdca2c96cc6:web:13c0f51aaf3cdca2c96cc6"};
+const firebaseConfig={apiKey:"AIzaSyD2jU1yh1BBuzJJA4096lG2EWOHx-LI5vU",authDomain:"room-bills-63788.firebaseapp.com",projectId:"room-bills-63788",storageBucket:"room-bills-63788.firebasestorage.app",messagingSenderId:"10003379379",appId:"1:10003379379:web:13c0f51aaf3cdca2c96cc6"};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const gate=document.getElementById('authGate'),msg=document.getElementById('authMsg'),otpArea=document.getElementById('otpArea');
 let confirmation=null,recaptcha=null;
