@@ -4,7 +4,6 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isOwner() {
       return signedIn()
-        && request.auth.token.phone_number == '+919699276869'
         && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
         && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
     }
