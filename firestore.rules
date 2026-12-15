@@ -20,10 +20,15 @@ service cloud.firestore {
       allow read: if (signedIn() && request.auth.uid == uid) || isOwner();
       allow create, update, delete: if isOwner();
     }
+    // Public search index contains only tenant name and room ID (never phone number).
+    match /publicTenants/{tenantId} {
+      allow read: if true;
+      allow create, update, delete: if isOwner();
+    }
     match /rooms/{roomId} { allow read, write: if isOwner(); }
     match /readings/{readingId} { allow read, write: if isOwner(); }
     match /bills/{billId} {
-      allow read: if isOwner() || (isTenant() && resource.data.tenantUid == request.auth.uid);
+      // Public name search intentionally makes bill details visible without login.\n      allow read: if true;
       allow create, update, delete: if isOwner();
     }
     match /payments/{paymentId} {
