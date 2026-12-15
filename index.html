@@ -164,7 +164,7 @@ async function autofillPrevious(){
  try{
   const snap=await getDocs(query(collection(db,'readings'),where('roomId','==',roomId)));
   if(token!==readingLookupToken)return;
-  const records=snap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>/^\\d{4}-\\d{2}$/.test(x.month||''));
+  const records=snap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>/^\d{4}-\d{2}$/.test(x.month||''));
   const sameMonth=records.find(x=>x.month===month);
   const prior=records.filter(x=>x.month<month).sort((a,b)=>b.month.localeCompare(a.month))[0];
   const previousValue=sameMonth?Number(sameMonth.previous??prior?.current??0):Number(prior?.current??0);
