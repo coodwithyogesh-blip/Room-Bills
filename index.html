@@ -15,7 +15,7 @@ main{padding:0 16px}.role-switch{display:flex;gap:5px;background:#e9edf3;padding
 .page{display:none}.page.active{display:block}.page-title{font-size:21px;margin:5px 0 4px}.desc{color:var(--muted);font-size:13px;margin:0 0 17px}
 .form-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px}.field{margin:0 0 13px}.field label{display:block;font-size:12px;font-weight:800;margin-bottom:6px}.field input,.field select{width:100%;border:1px solid #e0e6ed;border-radius:11px;padding:12px;background:#fff;color:var(--ink);font:inherit;outline:none}.field input:focus,.field select:focus{border-color:var(--green);box-shadow:0 0 0 3px #15966b18}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.calculation{display:flex;justify-content:space-between;background:var(--pale);border-radius:13px;padding:13px;margin:5px 0 14px}.calculation small{color:#648576}.calculation b{display:block;font-size:17px;color:#126c4e}.primary{width:100%;border:0;border-radius:12px;padding:14px;background:var(--green);color:#fff;font-size:14px;font-weight:850}.primary:disabled{opacity:.45}.notice{background:#fff7e6;color:#8c6218;border:1px solid #f3e6c4;border-radius:12px;padding:11px;font-size:11px;margin-top:12px}
 .history{display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--line)}.history:last-child{border:0}.history strong{font-size:14px}.empty{text-align:center;padding:24px;color:var(--muted);font-size:13px}
-.bottom{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(480px,100%);padding:9px 8px calc(9px + env(safe-area-inset-bottom));background:#ffffffed;backdrop-filter:blur(16px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);z-index:10}.bottom button{border:0;background:transparent;color:#929baa;font-size:10px;font-weight:800;padding:5px 2px}.bottom button span{display:block;font-size:19px;margin-bottom:2px}.bottom button.active{color:var(--green)}
+.bottom{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(480px,100%);padding:9px 8px calc(9px + env(safe-area-inset-bottom));background:#ffffffed;backdrop-filter:blur(16px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);z-index:10}.bottom button{border:0;background:transparent;color:#929baa;font-size:10px;font-weight:800;padding:5px 2px}.bottom button span{display:block;font-size:19px;margin-bottom:2px}.bottom button.active{color:var(--green)}
 .hidden{display:none!important}
 @media(min-width:700px){body{padding:24px 0}.app{border-radius:28px;overflow:hidden;min-height:calc(100vh - 48px)}.bottom{bottom:24px;border-radius:0 0 28px 28px}}
 </style><style id="ownerHistoryPrintStyle">@media print{body *{visibility:hidden!important}#allBills .owner-print-area,#allBills .owner-print-area *{visibility:visible!important}#allBills .owner-print-area{position:absolute;left:0;top:0;width:100%;padding:18px;background:#fff!important;color:#111!important;box-shadow:none!important}}</style></head>
@@ -55,7 +55,7 @@ main{padding:0 16px}.role-switch{display:flex;gap:5px;background:#e9edf3;padding
 <section id="homePage" class="page active">
 <div class="hero"><small>TOTAL PENDING AMOUNT</small><div class="money" id="pendingTotal">₹0</div><div class="hero-foot"><div>Unpaid bills<b id="unpaidCount">0</b></div><div>Rooms<b id="roomCount">0</b></div><div>Billing month<b id="billingMonth">—</b></div></div></div>
 <div class="split-summary"><div class="split-box"><div class="split-title">⚡ ELECTRICITY PENDING</div><div class="split-money" id="electricPendingTotal">₹0</div><div class="split-meta"><b id="electricUnpaidCount">0</b> unpaid bills</div></div><div class="split-box"><div class="split-title">🏠 ROOM RENT PENDING</div><div class="split-money" id="rentPendingTotal">₹0</div><div class="split-meta"><b id="rentUnpaidCount">0</b> unpaid periods</div></div></div><div class="section-head"><h2>Quick actions</h2><span>OWNER PANEL</span></div>
-<div class="quick"><button data-page="addPage"><i>＋</i>Add reading</button><button data-page="billsPage"><i>▤</i>All bills</button><button data-page="tenantPage"><i>♙</i>Tenant view</button></div>
+<div class="quick"><button data-page="addPage"><i>＋</i>Add reading</button><button data-page="generatePage"><i>₹</i>Generate bills</button><button data-page="billsPage"><i>▤</i>All bills</button><button data-page="tenantPage"><i>♙</i>Tenant view</button></div>
 <div class="section-head"><h2>Pending payments</h2><span>VIEW ALL</span></div>
 <div id="pendingList" class="empty">Firebase se bills load ho rahe hain...</div>
 <div class="form-card" style="margin-top:14px"><h2 style="font-size:15px;margin:0 0 12px">Add room / tenant</h2><div class="field"><label>NAME</label><input id="newRoomName" placeholder="Tenant ka naam"></div><div class="field"><label>PHONE NUMBER</label><input id="newTenantPhone" type="tel" inputmode="numeric" placeholder="Phone number"></div><button class="primary" id="addRoomBtn">Save Name and Phone</button><div class="notice">Sirf naam aur phone number add karein. Tenant login/UID ki zaroorat nahi.</div></div><div class="section-head"><h2>Manage rooms</h2><span>EDIT</span></div><div id="roomManagement" class="form-card"><div class="empty">Rooms load ho rahe hain...</div></div>
@@ -69,7 +69,8 @@ main{padding:0 16px}.role-switch{display:flex;gap:5px;background:#e9edf3;padding
 <button class="primary" id="preview">Save meter reading</button>
 <div class="notice">Abhi sirf meter reading save hogi. Electricity bill aane ke baad neeche ek baar total bill units aur total amount enter karke sabhi rooms ke bills generate karein. Bill generate hone ke baad us month ki reading lock rahegi.</div>
 </div>
-<div class="form-card" style="margin-top:14px"><h3 style="font-size:16px;margin:0 0 6px">Generate monthly electricity bills</h3><p class="desc">Sabhi rooms par ek hi effective per-unit rate apply hoga.</p>
+</section>
+<section id="generatePage" class="page"><h2 class="page-title">Generate Monthly Bills</h2><p class="desc">Electricity company bill aane ke baad ek baar total units aur amount daalein. Sabhi saved room readings ke bills ek saath banenge.</p><div class="form-card" style="margin-top:14px"><h3 style="font-size:16px;margin:0 0 6px">Generate monthly electricity bills</h3><p class="desc">Sabhi rooms par ek hi effective per-unit rate apply hoga.</p>
 <div class="field"><label>BILLING MONTH</label><input id="generateMonth" type="month"></div>
 <div class="two"><div class="field"><label>UTILITY BILL TOTAL UNITS</label><input id="utilityUnits" type="number" min="0.01" step="0.01" placeholder="1000"></div><div class="field"><label>UTILITY BILL TOTAL AMOUNT (₹)</label><input id="utilityAmount" type="number" min="0" step="0.01" placeholder="8000"></div></div>
 <div class="calculation"><div><small>Effective rate</small><b id="effectiveRate">₹— / unit</b></div><div style="text-align:right"><small>Rooms with readings</small><b id="readyRooms">0</b></div></div>
@@ -84,10 +85,10 @@ main{padding:0 16px}.role-switch{display:flex;gap:5px;background:#e9edf3;padding
 </section>
 <section id="tenantPage" class="page"><h2 class="page-title">Tenant portal</h2><p class="desc">Tenant login ke baad sirf apne bills dekhega.</p><div id="tenantBills" class="empty">Aapke bills yahan dikhaye jayenge.</div></section>
 </main>
-<nav class="bottom"><button class="active" data-page="homePage"><span>⌂</span>Home</button><button data-page="addPage"><span>＋</span>Reading</button><button data-page="billsPage"><span>▤</span>Bills</button><button data-page="tenantPage"><span>♙</span>Tenant</button></nav>
+<nav class="bottom"><button class="active" data-page="homePage"><span>⌂</span>Home</button><button data-page="addPage"><span>＋</span>Reading</button><button data-page="generatePage"><span>₹</span>Generate</button><button data-page="billsPage"><span>▤</span>Bills</button><button data-page="tenantPage"><span>♙</span>Tenant</button></nav>
 </div>
 <script>
-const pages=['homePage','addPage','billsPage','tenantPage'];
+const pages=['homePage','addPage','generatePage','billsPage','tenantPage'];
 function showPage(id){pages.forEach(p=>document.getElementById(p).classList.toggle('active',p===id));document.querySelectorAll('.bottom button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 const owner=document.getElementById('ownerRole'),tenant=document.getElementById('tenantRole');
@@ -165,7 +166,7 @@ async function autofillPrevious(){
   const prior=records.filter(x=>(x.month||'')<month).sort((a,b)=>(b.month||'').localeCompare(a.month||''))[0];
   $('previous').value=prior?Number(prior.current||0):0;
   if(sameMonth){$('current').value='';}
-  $('units').textContent='0 units';$('amount').textContent='₹0';calc();
+  $('units').textContent='0 units';calc();
   if(sameMonth){$('readingExistsNote').textContent='Is month ki reading pehle se saved hai. Current reading update karke Save karne par duplicate bill nahi banega.';}
   else{$('readingExistsNote').textContent=prior?'Previous reading latest saved record se li gayi hai.':'Is room ki pehli reading hai; previous reading 0 rakhi gayi hai.';}
  }catch(e){console.warn('Previous reading lookup:',e);$('readingExistsNote').textContent='Previous reading load nahi hui: '+e.message;}
@@ -236,7 +237,6 @@ async function editRoom(roomId){
  }catch(e){alert('Edit save nahi hua: '+e.message);}
 }
 $('addRoomBtn').onclick=async()=>{try{const name=$('newRoomName').value.trim(),phone=$('newTenantPhone').value.trim();if(!name||!phone)throw Error('Name aur phone number dono bharein.');if(!/^[0-9+() -]{8,16}$/.test(phone))throw Error('Phone number check karein.');const roomRef=await addDoc(collection(db,'rooms'),{name,phone,createdAt:serverTimestamp()});await setDoc(doc(db,'publicTenants',roomRef.id),{name,roomId:roomRef.id,createdAt:serverTimestamp()});$('newRoomName').value='';$('newTenantPhone').value='';await loadOwner();alert('Name aur phone number save ho gaye.');}catch(e){alert(e.message);}};
-$('preview').onclick=async()=>{try{if(userRole!=='owner')throw Error('Sirf owner reading save kar sakta hai.');const roomId=$('room').value,room=rooms.find(r=>r.id===roomId);if(!room)throw Error('Pehle room add karein.');const month=$('month').value,date=$('date').value,previous=Number($('previous').value),current=Number($('current').value),rate=Number($('rate').value);if(!month||!date||!Number.isFinite(current)||current<previous||rate<0)throw Error('Current reading, date aur rate check karein.');const units=current-previous,amount=units*rate;const oldReading=await getDocs(query(collection(db,'readings'),where('roomId','==',roomId),where('month','==',month)));if(!oldReading.empty)throw Error('Is room ki reading is month ke liye pehle se saved hai. Duplicate bill banane se bachane ke liye save roka gaya.');const oldBill=await getDocs(query(collection(db,'bills'),where('roomId','==',roomId),where('month','==',month)));if(!oldBill.empty)throw Error('Is room ka bill is month ke liye pehle se hai.');await addDoc(collection(db,'readings'),{roomId,roomName:room.name,month,date,previous,current,units,rate,createdAt:serverTimestamp()});await addDoc(collection(db,'bills'),{roomId,roomName:room.name,month,units,rate,amount,status:'unpaid',createdAt:serverTimestamp()});alert('Meter reading aur bill Firebase mein save ho gaye.');await loadOwner();showPage('billsPage');}catch(e){alert('Save nahi hua: '+e.message);}};
 async function approveBill(id){try{const {updateDoc}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');await updateDoc(doc(db,'bills',id),{status:'paid',approvedBy:currentUser.uid,approvedAt:serverTimestamp()});await loadOwner();return true;}catch(e){alert('Approval failed: '+e.message);return false;}}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 $('ownerRole').onclick=()=>{if(userRole!=='owner'){alert('Owner access required.');return;}$('ownerRole').classList.add('active');$('tenantRole').classList.remove('active');showPage('homePage');};
@@ -265,7 +265,7 @@ async function showPublicBills(roomId,name,rent=0,start=''){
  }catch(e){box.innerHTML='<p class="sub">Bill load nahi hua: '+safeText(e.message)+'</p>';}
 }
 
-window.showPage=id=>{['homePage','addPage','billsPage','tenantPage'].forEach(p=>$(p).classList.toggle('active',p===id));document.querySelectorAll('.bottom button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));};
+window.showPage=id=>{['homePage','addPage','generatePage','billsPage','tenantPage'].forEach(p=>$(p).classList.toggle('active',p===id));document.querySelectorAll('.bottom button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));};
 
 /* ROOM RENT MODULE */
 const rentFields=document.createElement('div');
