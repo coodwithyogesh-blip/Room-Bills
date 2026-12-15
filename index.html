@@ -111,7 +111,7 @@ $('preview').onclick=()=>alert('Calculation preview only. No bill has been saved
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, orderBy, serverTimestamp, deleteDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 const firebaseConfig={apiKey:"AIzaSyD2jU1yh1BBuzJJA4096lG2EWOHx-LI5vU",authDomain:"room-bills-63788.firebaseapp.com",projectId:"room-bills-63788",storageBucket:"room-bills-63788.firebasestorage.app",messagingSenderId:"10003379379",appId:"1:10003379379:web:13c0f51aaf3cdca2c96cc6"};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const gate=document.getElementById('authGate'),msg=document.getElementById('authMsg');
@@ -171,8 +171,28 @@ async function loadTenant(){
 }
 function renderRoomManagement(){
  const box=$('roomManagement');if(!box)return;
- box.innerHTML=rooms.length?rooms.map(r=>'<div class="history" style="gap:8px"><div style="min-width:0"><strong>'+safeText(r.name||'Room')+'</strong><div class="sub">'+safeText(r.phone||'No phone')+' · Rent '+money(r.monthlyRent||0)+'</div></div><button type="button" data-edit-room="undefined" style="border:0;border-radius:9px;padding:9px 13px;background:#e9f7f1;color:#126c4e;font-weight:800">Edit</button></div>').join(''):'<div class="empty">Abhi koi room add nahi hua.</div>';
+ box.innerHTML=rooms.length?rooms.map(r=>'<div class="history" style="gap:8px"><div style="min-width:0;flex:1"><strong>'+safeText(r.name||'Room')+'</strong><div class="sub">'+safeText(r.phone||'No phone')+' · Rent '+money(r.monthlyRent||0)+'</div></div><div style="display:flex;gap:6px;flex-shrink:0"><button type="button" data-edit-room="'+safeText(r.id)+'" style="border:0;border-radius:9px;padding:9px 11px;background:#e9f7f1;color:#126c4e;font-weight:800">Edit</button><button type="button" data-delete-room="'+safeText(r.id)+'" style="border:0;border-radius:9px;padding:9px 11px;background:#fff0ed;color:#b33d36;font-weight:800">Delete</button></div></div>').join(''):'<div class="empty">Abhi koi room add nahi hua.</div>';
  box.querySelectorAll('[data-edit-room]').forEach(btn=>btn.onclick=()=>editRoom(btn.dataset.editRoom));
+ box.querySelectorAll('[data-delete-room]').forEach(btn=>btn.onclick=()=>deleteRoom(btn.dataset.deleteRoom));
+}
+async function deleteRoom(roomId){
+ const room=rooms.find(r=>r.id===roomId);if(!room){alert('Room record nahi mila.');return;}
+ const label=room.name||'Room';
+ const ok=confirm('PERMANENT DELETE?\n\n'+label+' ka room aur uske saare linked bills, readings, rent records aur payment records delete ho jayenge. Ye action wapas nahi hoga.\n\nKya aap sure hain?');
+ if(!ok)return;
+ const typed=prompt('Confirm karne ke liye tenant/room ka naam bilkul aise hi type karein:',label);
+ if(typed===null||typed.trim()!==label){alert('Name match nahi hua. Delete cancel kar diya.');return;}
+ try{
+  const collectionsToClean=['bills','readings','rents','payments','tenants'];
+  for(const collectionName of collectionsToClean){
+   const snap=await getDocs(query(collection(db,collectionName),where('roomId','==',roomId)));
+   for(const item of snap.docs)await deleteDoc(doc(db,collectionName,item.id));
+  }
+  await deleteDoc(doc(db,'publicTenants',roomId));
+  await deleteDoc(doc(db,'rooms',roomId));
+  await loadOwner();
+  alert('Room aur uske roomId se linked Firestore records permanently delete ho gaye.');
+ }catch(e){alert('Delete complete nahi hua: '+e.message+'\nKuch records delete ho chuke ho sakte hain. Firestore mein check karein.');}
 }
 async function editRoom(roomId){
  const room=rooms.find(r=>r.id===roomId);if(!room)return;
@@ -184,7 +204,7 @@ async function editRoom(roomId){
   const {updateDoc}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
   const changes={name:name.trim(),phone:phone.trim(),monthlyRent:rent,rentStartDate:start};
   await updateDoc(doc(db,'rooms',roomId),changes);
-  await updateDoc(doc(db,'publicTenants',roomId),{name:changes.name,phone:changes.phone,monthlyRent:rent,rentStartDate:start});
+  await setDoc(doc(db,'publicTenants',roomId),{name:changes.name,roomId,phone:changes.phone,monthlyRent:rent,rentStartDate:start},{merge:true});
   for(const collectionName of ['bills','readings','rents']){
    const snap=await getDocs(query(collection(db,collectionName),where('roomId','==',roomId)));
    for(const item of snap.docs)await updateDoc(doc(db,collectionName,item.id),{roomName:changes.name});
