@@ -11,9 +11,9 @@ This Apps Script backend uses a **private Google Sheet** for real room, meter, b
 
 ## 2. Create the private data spreadsheet
 
-1. In the Apps Script function selector, choose `setupRoomBillsSheet` and click **Run**.
-2. Approve the Google permissions.
-3. Open **Execution log**. The function returns the new spreadsheet URL and saves its ID in Script Properties automatically.
+1. Your existing `Room Bills - Data` spreadsheet was already created and its five tabs were verified. **Do not create a second spreadsheet.**
+2. In **Project Settings** → **Script properties**, check whether `SPREADSHEET_ID` is already set to that existing spreadsheet's ID. If it is set, leave it unchanged.
+3. If it is missing, copy the ID from the existing spreadsheet URL (the text between `/d/` and `/edit`) and add it as `SPREADSHEET_ID` before running anything. Do not run the initializer while this property is missing, because it would create a new spreadsheet.
 4. Keep this spreadsheet private; share it only with the owner account.
 
 The setup function creates these tabs if missing: `Rooms`, `Meter_Readings`, `Bills`, `Payments`, and `Audit_Log`. It does not erase existing rows.
