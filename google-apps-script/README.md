@@ -1,23 +1,44 @@
-# Room Bills — Google Sheets setup
+# Room Bills — Google Apps Script setup
 
-This folder contains an initializer for an empty Google Sheets workbook.
+This Apps Script backend uses a **private Google Sheet** for real room, meter, bill, and payment records. The GitHub repository contains public website source code only. Never store tenant details, PINs, bills, or payment records in this public repository.
 
-## Create the spreadsheet
+## 1. Create the Apps Script project
 
-1. Sign in to the Google account where you want the Room Bills data to live.
-2. Open https://script.google.com/
-3. Create a new Apps Script project.
-4. Replace the editor contents with the code from [Code.gs](./Code.gs).
-5. Save, select `setupRoomBillsSheet`, and click **Run**.
-6. Review the requested Google permissions and authorize the script.
-7. Open **Execution log** to get the newly created spreadsheet URL.
+1. Open https://script.google.com/ and create a new project.
+2. Open `google-apps-script/Code.gs` in this repository and copy its complete contents into the Apps Script editor's `Code.gs`.
+3. In Apps Script, click **+** → **HTML**, name the file exactly `Index` (not `Index.html`).
+4. Copy the complete contents of `google-apps-script/Index.html` into that HTML file and save.
 
-The script creates these tabs: Rooms, Meter_Readings, Bills, Payments, and Audit_Log.
+## 2. Create the private data spreadsheet
 
-## Important status
+1. In the Apps Script function selector, choose `setupRoomBillsSheet` and click **Run**.
+2. Approve the Google permissions.
+3. Open **Execution log**. The function returns the new spreadsheet URL and saves its ID in Script Properties automatically.
+4. Keep this spreadsheet private; share it only with the owner account.
 
-- This creates an empty spreadsheet template only. It does **not** connect the website yet.
-- Do not paste passwords, API keys, tenant details, or real meter records into this public repository.
-- The repository is public. Keep the spreadsheet private and share it only with trusted people.
-- A secure server-side integration is still required before the public website can read or write billing records.
-- The owner password previously shared in chat should be changed before production use; never store it in this repository or in browser JavaScript.
+The setup function creates these tabs if missing: `Rooms`, `Meter_Readings`, `Bills`, `Payments`, and `Audit_Log`. It does not erase existing rows.
+
+## 3. Set the owner password
+
+1. In Apps Script open **Project Settings** → **Script properties**.
+2. Add `OWNER_ID` = `Devendra`.
+3. Add `OWNER_PASSWORD_SETUP` = a new, unique password of at least 12 characters.
+4. Save, return to the editor, select `initializeOwnerPassword`, and click **Run** once.
+5. The setup password is deleted after the salted password hash is stored. Do not put the password in GitHub or the website code.
+
+## 4. Deploy / update the web app
+
+1. Click **Deploy** → **New deployment**.
+2. Select type **Web app**.
+3. Set **Execute as** = **Me**.
+4. Set access to the narrowest option that works for your intended users. The current included page is the owner portal and requires the owner login.
+5. Click **Deploy**, authorize if asked, and copy the Web app URL ending in `/exec`.
+6. Whenever you change Apps Script code or its HTML file, use **Deploy** → **Manage deployments** → pencil icon → **New version** → **Deploy**.
+
+## Current implementation status
+
+- Owner login, session expiry, room creation, meter reading save, bill creation, pending-only totals, payment approval, and audit logging are in `Code.gs`.
+- The included Apps Script `Index.html` is an owner portal.
+- The separate root `index.html` is currently a visual prototype and is not yet connected to the Apps Script backend.
+- Tenant PIN login / tenant-only bill history and the public website-to-backend connection are not yet implemented. Do not enter real tenant data until those access controls are completed and tested.
+- The repository is public; keep all actual records in the private Google Sheet.
