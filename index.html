@@ -93,7 +93,7 @@ $('verifyOtp').onclick=async()=>{try{if(!confirmation)throw Error('Pehle Send OT
 async function routeUser(user){
  currentUser=user;
  const a=await getDoc(doc(db,'admins',user.uid));
- if(a.exists()&&a.data().active===true){userRole='owner';gate.style.display='none';document.querySelector('.app').style.display='block';$('ownerRole').classList.add('active');$('tenantRole').classList.remove('active');await loadOwner();return;}
+ if(user.phoneNumber==='+919699276869'&&a.exists()&&a.data().active===true){userRole='owner';gate.style.display='none';document.querySelector('.app').style.display='block';$('ownerRole').classList.add('active');$('tenantRole').classList.remove('active');await loadOwner();return;}
  const t=await getDoc(doc(db,'tenants',user.uid));
  if(t.exists()&&t.data().active===true){userRole='tenant';gate.style.display='none';document.querySelector('.app').style.display='block';$('tenantRole').classList.add('active');$('ownerRole').classList.remove('active');showPage('tenantPage');await loadTenant();return;}
  say('OTP verified, access abhi assign nahi hai.\nYour Firebase UID: '+user.uid+'\nOwner: Firestore admins / document ID = UID / active = true.\nTenant: owner ko ye UID dein taaki woh room assign kar sake.');
