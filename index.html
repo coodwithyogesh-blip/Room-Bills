@@ -105,10 +105,10 @@ import { getFirestore, doc, getDoc, setDoc, addDoc, collection, getDocs, query, 
 const firebaseConfig={apiKey:"AIzaSyD2jU1yh1BBuzJJA4096lG2EWOHx-LI5vU",authDomain:"room-bills-63788.firebaseapp.com",projectId:"room-bills-63788",storageBucket:"room-bills-63788.firebasestorage.app",messagingSenderId:"10003379379",appId:"1:10003379379:web:13c0f51aaf3cdca2c96cc6"};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const gate=document.getElementById('authGate'),msg=document.getElementById('authMsg');
-let currentUser=null,userRole=null,rooms=[];
+let currentUser=null,userRole=null,rooms=[],loginRequested=false;
 const $=id=>document.getElementById(id), say=t=>msg.textContent=t;
 function credentials(){const email=$('emailInput').value.trim().toLowerCase(),password=$('passwordInput').value;if(!email||!password)throw Error('Email aur password dono bharein.');if(password.length<6)throw Error('Password kam se kam 6 characters ka hona chahiye.');return {email,password};}
-$('loginBtn').onclick=async()=>{try{const c=credentials();say('Login ho raha hai...');await signInWithEmailAndPassword(auth,c.email,c.password);}catch(e){say('Login error: '+e.message);}};
+$('loginBtn').onclick=async()=>{try{const c=credentials();loginRequested=true;say('Login ho raha hai...');await signInWithEmailAndPassword(auth,c.email,c.password);}catch(e){loginRequested=false;say('Login error: '+e.message);}};
 $('logoutBtn').onclick=async()=>{await signOut(auth);gate.style.display='none';document.querySelector('.app').style.display='none';$('publicHome').style.display='block';$('logoutBtn').style.display='none';say('Logout ho gaya.');};
 async function routeUser(user){
  currentUser=user;
@@ -118,7 +118,7 @@ async function routeUser(user){
  if(t.exists()&&t.data().active===true){userRole='tenant';$('publicHome').style.display='none';gate.style.display='none';document.querySelector('.app').style.display='block';$('tenantRole').classList.add('active');$('ownerRole').classList.remove('active');showPage('tenantPage');await loadTenant();return;}
  say('Login successful, lekin access abhi assign nahi hai.\nYour Firebase UID: '+user.uid+'\nOwner: Firestore admins / document ID = UID / active = true.\nTenant: owner ko ye UID dein taaki woh room assign kar sake.');
 }
-onAuthStateChanged(auth,async u=>{if(u){$('logoutBtn').style.display='block';try{await routeUser(u)}catch(e){say('Firestore setup error: '+e.message)}}else{$('logoutBtn').style.display='none';gate.style.display='none';document.querySelector('.app').style.display='none';$('publicHome').style.display='block';}});
+onAuthStateChanged(auth,async u=>{if(u){if(!loginRequested){await signOut(auth);return;}$('logoutBtn').style.display='block';try{await routeUser(u)}catch(e){say('Firestore setup error: '+e.message);}}else{$('logoutBtn').style.display='none';gate.style.display='none';document.querySelector('.app').style.display='none';$('publicHome').style.display='block';}});
 function money(n){return '₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});}
 function card(b,ownerView=false){return '<div class="card"><div class="bill-row"><div><div class="room">'+(b.roomName||'Room')+'</div><div class="sub">'+(b.month||'')+' · '+(b.units||0)+' units</div></div><div style="text-align:right"><div class="amount">'+money(b.amount)+'</div><span class="pill '+(b.status==='paid'?'paid':'')+'">'+(b.status==='paid'?'PAID':'NOT PAID')+'</span>'+(ownerView&&b.status!=='paid'?'<button data-approve="'+b.id+'" style="display:block;margin-top:8px;border:0;border-radius:8px;padding:8px;background:#15966b;color:#fff;font-weight:800">Approve payment</button>':'')+'</div></div></div>';}
 async function loadOwner(){
