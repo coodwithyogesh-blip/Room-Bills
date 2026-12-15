@@ -152,26 +152,31 @@ async function loadOwner(){
  $('allBills').innerHTML=bills.length?bills.map(b=>card(b,true)).join(''):'<div class="empty">Abhi bills nahi hain.</div>';
  $('room').innerHTML=rooms.map(r=>'<option value="'+safeText(r.id)+'">'+safeText(r.name)+'</option>').join('');
  $('room').disabled=!rooms.length;
- if(rooms.length){if(!$('month').value){$('month').value=new Date().toISOString().slice(0,7);}await autofillPrevious();}
+ if(rooms.length){const today=localISODate();if(!$('date').value)$('date').value=today;if(!$('month').value)$('month').value=today.slice(0,7);if($('date').value.slice(0,7)!==$('month').value)$('date').value=$('month').value+'-01';await autofillPrevious();}
  document.querySelectorAll('[data-approve]').forEach(btn=>btn.onclick=()=>approveBill(btn.dataset.approve));
 }
+let readingLookupToken=0;
+function localISODate(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 async function autofillPrevious(){
- const roomId=$('room').value,month=$('month').value;
- $('current').value='';
- if(!roomId||!month){$('previous').value='0';calc();return;}
+ const token=++readingLookupToken,roomId=$('room').value,month=$('month').value;
+ $('current').value='';$('readingExistsNote').textContent='Previous reading load ho rahi hai...';
+ if(!roomId||!month){$('previous').value='0';$('readingExistsNote').textContent='Room aur billing month select karein.';calc();return;}
  try{
   const snap=await getDocs(query(collection(db,'readings'),where('roomId','==',roomId)));
-  const records=snap.docs.map(d=>({id:d.id,...d.data()}));
-  const sameMonth=records.find(x=>(x.month||'')===month);
-  const prior=records.filter(x=>(x.month||'')<month).sort((a,b)=>(b.month||'').localeCompare(a.month||''))[0];
-  $('previous').value=prior?Number(prior.current||0):0;
-  if(sameMonth){$('current').value='';}
+  if(token!==readingLookupToken)return;
+  const records=snap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>/^\\d{4}-\\d{2}$/.test(x.month||''));
+  const sameMonth=records.find(x=>x.month===month);
+  const prior=records.filter(x=>x.month<month).sort((a,b)=>b.month.localeCompare(a.month))[0];
+  const previousValue=sameMonth?Number(sameMonth.previous??prior?.current??0):Number(prior?.current??0);
+  $('previous').value=Number.isFinite(previousValue)&&previousValue>=0?previousValue:0;
+  $('current').value='';
   $('units').textContent='0 units';calc();
-  if(sameMonth){$('readingExistsNote').textContent='Is month ki reading pehle se saved hai. Current reading update karke Save karne par duplicate bill nahi banega.';}
-  else{$('readingExistsNote').textContent=prior?'Previous reading latest saved record se li gayi hai.':'Is room ki pehli reading hai; previous reading 0 rakhi gayi hai.';}
- }catch(e){console.warn('Previous reading lookup:',e);$('readingExistsNote').textContent='Previous reading load nahi hui: '+e.message;}
+  $('readingExistsNote').textContent=sameMonth?'Is month ki reading pehle se saved hai. Previous reading saved record se li gayi hai; nayi Current Reading daal kar update karein.':prior?'Previous reading pichhle available month ki Current Reading se automatically li gayi hai.':'Is room ki pehli reading hai; Previous Reading 0 hai.';
+ }catch(e){if(token!==readingLookupToken)return;console.warn('Previous reading lookup:',e);$('readingExistsNote').textContent='Previous reading load nahi hui: '+e.message;}
 }
-$('room').addEventListener('change',autofillPrevious);$('month').addEventListener('change',autofillPrevious);$('date').addEventListener('change',()=>{const selectedDate=$('date').value;if(selectedDate){$('month').value=selectedDate.slice(0,7);autofillPrevious();}});
+$('room').addEventListener('change',autofillPrevious);
+$('month').addEventListener('change',()=>{const m=$('month').value;if(m&&(!$('date').value||$('date').value.slice(0,7)!==m))$('date').value=m+'-01';autofillPrevious();});
+$('date').addEventListener('change',()=>{const selectedDate=$('date').value;if(selectedDate){$('month').value=selectedDate.slice(0,7);autofillPrevious();}});
 $('preview').onclick=async()=>{try{if(userRole!=='owner')throw Error('Sirf owner reading save kar sakta hai.');const roomId=$('room').value,room=rooms.find(r=>r.id===roomId),month=$('month').value,date=$('date').value,previous=Number($('previous').value),current=Number($('current').value);if(!room||!month||!date||$('current').value===''||!Number.isFinite(current)||current<previous)throw Error('Room, month, date aur current reading check karein.');const existingBill=await getDocs(query(collection(db,'bills'),where('roomId','==',roomId),where('month','==',month)));if(!existingBill.empty)throw Error('Is month ka bill generate ho chuka hai. Is reading ko ab edit nahi kar sakte.');const snap=await getDocs(query(collection(db,'readings'),where('roomId','==',roomId)));const same=snap.docs.find(d=>d.data().month===month);const data={roomId,roomName:room.name,month,date,previous,current,units:current-previous,updatedAt:serverTimestamp()};if(same){const {updateDoc}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');await updateDoc(doc(db,'readings',same.id),data);}else{await addDoc(collection(db,'readings'),{...data,createdAt:serverTimestamp()});}alert('Meter reading save ho gayi. Bill aane par monthly bill generate karein.');$('current').value='';await autofillPrevious();calc();await loadReadingSummary();}catch(e){alert('Reading save nahi hui: '+e.message);}};
 function updateRatePreview(){const units=Number($('utilityUnits').value),amount=Number($('utilityAmount').value),rate=units>0&&$('utilityUnits').value!==''&&$('utilityAmount').value!==''?amount/units:NaN;$('effectiveRate').textContent=Number.isFinite(rate)?money(rate)+'/unit':'₹— / unit';}
 ['utilityUnits','utilityAmount'].forEach(id=>$(id).addEventListener('input',updateRatePreview));
