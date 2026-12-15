@@ -58,7 +58,7 @@ main{padding:0 16px}.role-switch{display:flex;gap:5px;background:#e9edf3;padding
 <div class="quick"><button data-page="addPage"><i>＋</i>Add reading</button><button data-page="billsPage"><i>▤</i>All bills</button><button data-page="tenantPage"><i>♙</i>Tenant view</button></div>
 <div class="section-head"><h2>Pending payments</h2><span>VIEW ALL</span></div>
 <div id="pendingList" class="empty">Firebase se bills load ho rahe hain...</div>
-<div class="form-card" style="margin-top:14px"><h2 style="font-size:15px;margin:0 0 12px">Add room / tenant</h2><div class="field"><label>NAME</label><input id="newRoomName" placeholder="Tenant ka naam"></div><div class="field"><label>PHONE NUMBER</label><input id="newTenantPhone" type="tel" inputmode="numeric" placeholder="Phone number"></div><button class="primary" id="addRoomBtn">Save Name and Phone</button><div class="notice">Sirf naam aur phone number add karein. Tenant login/UID ki zaroorat nahi.</div></div>
+<div class="form-card" style="margin-top:14px"><h2 style="font-size:15px;margin:0 0 12px">Add room / tenant</h2><div class="field"><label>NAME</label><input id="newRoomName" placeholder="Tenant ka naam"></div><div class="field"><label>PHONE NUMBER</label><input id="newTenantPhone" type="tel" inputmode="numeric" placeholder="Phone number"></div><button class="primary" id="addRoomBtn">Save Name and Phone</button><div class="notice">Sirf naam aur phone number add karein. Tenant login/UID ki zaroorat nahi.</div></div><div class="section-head"><h2>Manage rooms</h2><span>EDIT</span></div><div id="roomManagement" class="form-card"><div class="empty">Rooms load ho rahe hain...</div></div>
 </section>
 <section id="addPage" class="page"><h2 class="page-title">Add meter reading</h2><p class="desc">Enter this month's room meter details.</p>
 <div class="form-card">
@@ -138,6 +138,7 @@ async function loadOwner(){
  const unpaid=bills.filter(b=>b.status!=='paid');
  $('pendingTotal').textContent=money(unpaid.reduce((s,b)=>s+Number(b.amount||0),0));
  $('unpaidCount').textContent=unpaid.length;$('roomCount').textContent=rooms.length;
+ renderRoomManagement();
  $('billingMonth').textContent=new Date().toLocaleString('en-IN',{month:'short',year:'numeric'});
  $('pendingList').innerHTML=unpaid.length?unpaid.map(b=>card(b,true)).join(''):'<div class="empty">Koi pending bill nahi hai.</div>';
  $('allBills').innerHTML=bills.length?bills.map(b=>card(b,true)).join(''):'<div class="empty">Abhi bills nahi hain.</div>';
@@ -167,6 +168,29 @@ async function loadTenant(){
  const q=query(collection(db,'bills'),where('tenantUid','==',currentUser.uid));
  const snap=await getDocs(q),bills=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.month||'').localeCompare(a.month||''));
  $('tenantBills').innerHTML=bills.length?bills.map(b=>card(b,false)).join(''):'<div class="empty">Aapke account mein abhi bills nahi hain.</div>';
+}
+function renderRoomManagement(){
+ const box=$('roomManagement');if(!box)return;
+ box.innerHTML=rooms.length?rooms.map(r=>'<div class="history" style="gap:8px"><div style="min-width:0"><strong>'+safeText(r.name||'Room')+'</strong><div class="sub">'+safeText(r.phone||'No phone')+' · Rent '+money(r.monthlyRent||0)+'</div></div><button type="button" data-edit-room="undefined" style="border:0;border-radius:9px;padding:9px 13px;background:#e9f7f1;color:#126c4e;font-weight:800">Edit</button></div>').join(''):'<div class="empty">Abhi koi room add nahi hua.</div>';
+ box.querySelectorAll('[data-edit-room]').forEach(btn=>btn.onclick=()=>editRoom(btn.dataset.editRoom));
+}
+async function editRoom(roomId){
+ const room=rooms.find(r=>r.id===roomId);if(!room)return;
+ const name=prompt('Room/tenant ka naya naam:',room.name||'');if(name===null)return;if(!name.trim()){alert('Naam khali nahi ho sakta.');return;}
+ const phone=prompt('Phone number:',room.phone||'');if(phone===null)return;if(!/^[0-9+() -]{8,16}$/.test(phone.trim())){alert('Phone number check karein.');return;}
+ const rentRaw=prompt('Monthly room rent (₹):',String(room.monthlyRent||0));if(rentRaw===null)return;const rent=Number(rentRaw);if(!Number.isFinite(rent)||rent<0){alert('Rent amount sahi dalein.');return;}
+ const start=prompt('Rent start date (YYYY-MM-DD):',room.rentStartDate||'');if(start===null)return;if(start&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(start)){alert('Date YYYY-MM-DD format mein dalein.');return;}
+ try{
+  const {updateDoc}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
+  const changes={name:name.trim(),phone:phone.trim(),monthlyRent:rent,rentStartDate:start};
+  await updateDoc(doc(db,'rooms',roomId),changes);
+  await updateDoc(doc(db,'publicTenants',roomId),{name:changes.name,phone:changes.phone,monthlyRent:rent,rentStartDate:start});
+  for(const collectionName of ['bills','readings','rents']){
+   const snap=await getDocs(query(collection(db,collectionName),where('roomId','==',roomId)));
+   for(const item of snap.docs)await updateDoc(doc(db,collectionName,item.id),{roomName:changes.name});
+  }
+  await loadOwner();alert('Room details update ho gaye. Purani bill/rent history same room ke saath safe rahegi.');
+ }catch(e){alert('Edit save nahi hua: '+e.message);}
 }
 $('addRoomBtn').onclick=async()=>{try{const name=$('newRoomName').value.trim(),phone=$('newTenantPhone').value.trim();if(!name||!phone)throw Error('Name aur phone number dono bharein.');if(!/^[0-9+() -]{8,16}$/.test(phone))throw Error('Phone number check karein.');const roomRef=await addDoc(collection(db,'rooms'),{name,phone,createdAt:serverTimestamp()});await setDoc(doc(db,'publicTenants',roomRef.id),{name,roomId:roomRef.id,createdAt:serverTimestamp()});$('newRoomName').value='';$('newTenantPhone').value='';await loadOwner();alert('Name aur phone number save ho gaye.');}catch(e){alert(e.message);}};
 $('preview').onclick=async()=>{try{if(userRole!=='owner')throw Error('Sirf owner reading save kar sakta hai.');const roomId=$('room').value,room=rooms.find(r=>r.id===roomId);if(!room)throw Error('Pehle room add karein.');const month=$('month').value,date=$('date').value,previous=Number($('previous').value),current=Number($('current').value),rate=Number($('rate').value);if(!month||!date||!Number.isFinite(current)||current<previous||rate<0)throw Error('Current reading, date aur rate check karein.');const units=current-previous,amount=units*rate;const oldReading=await getDocs(query(collection(db,'readings'),where('roomId','==',roomId),where('month','==',month)));if(!oldReading.empty)throw Error('Is room ki reading is month ke liye pehle se saved hai. Duplicate bill banane se bachane ke liye save roka gaya.');const oldBill=await getDocs(query(collection(db,'bills'),where('roomId','==',roomId),where('month','==',month)));if(!oldBill.empty)throw Error('Is room ka bill is month ke liye pehle se hai.');await addDoc(collection(db,'readings'),{roomId,roomName:room.name,month,date,previous,current,units,rate,createdAt:serverTimestamp()});await addDoc(collection(db,'bills'),{roomId,roomName:room.name,month,units,rate,amount,status:'unpaid',createdAt:serverTimestamp()});alert('Meter reading aur bill Firebase mein save ho gaye.');await loadOwner();showPage('billsPage');}catch(e){alert('Save nahi hua: '+e.message);}};
