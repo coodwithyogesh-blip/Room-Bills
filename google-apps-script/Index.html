@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Room Bills</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:#172235;font:15px system-ui,Arial}.wrap{max-width:520px;margin:auto;padding:20px 15px 50px}.top{display:flex;justify-content:space-between;align-items:center;margin:5px 0 18px}h1{font-size:23px;margin:0}.muted{color:#748094;font-size:13px}.card{background:#fff;border:1px solid #e7edf0;border-radius:17px;padding:16px;margin:12px 0}.hero{background:linear-gradient(135deg,#15334a,#147b5a);color:white}.hero small{color:#d4e9df}.money{font-size:34px;font-weight:850;margin:7px 0}.stats{display:flex;gap:25px;font-size:12px;color:#d4e9df}.stats b{display:block;color:#fff;font-size:16px}label{display:block;font-size:12px;font-weight:750;margin:12px 0 5px}input{width:100%;padding:12px;border:1px solid #dce4e9;border-radius:10px;font:inherit;background:#fff}button{border:0;border-radius:11px;padding:12px 14px;background:#13845e;color:white;font-weight:800;font-size:14px;cursor:pointer}.secondary{background:#e9f5ef;color:#126c4e}.danger{background:#fcebea;color:#a93c36}.full{width:100%;margin-top:14px}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.hidden{display:none!important}.tabs{display:flex;gap:8px;overflow:auto}.tabs button{white-space:nowrap}.bill{border-bottom:1px solid #edf0f3;padding:12px 0}.bill:last-child{border:0}.tag{font-size:11px;font-weight:800;color:#b94a3e;background:#fff0ed;padding:4px 8px;border-radius:20px}.tag.paid{color:#12734f;background:#e7f6ee}.error{color:#b42318;font-size:13px;margin-top:10px}.ok{color:#13744f;font-size:13px;margin-top:10px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.section{font-weight:850;margin:18px 2px 8px}
+</style></head><body><div class="wrap">
+<div class="top"><div><div class="muted">Owner panel</div><h1>Room Bills</h1></div><button id="logout" class="secondary hidden">Logout</button></div>
+<section id="login" class="card"><h2>Owner Login</h2><label>Owner ID</label><input id="ownerId" autocomplete="username" value="Devendra"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Enter your new owner password"><button class="full" id="loginBtn">Login</button><div id="loginMsg"></div></section>
+<section id="app" class="hidden">
+<div class="card hero"><small>TOTAL UNPAID</small><div class="money" id="total">₹0</div><div class="stats"><div>Unpaid bills<b id="count">0</b></div><div>Rooms<b id="roomCount">0</b></div></div></div>
+<div class="tabs"><button class="secondary" data-tab="readings">Add reading</button><button class="secondary" data-tab="rooms">Add room</button><button class="secondary" data-tab="bills">Bills</button></div>
+<section id="readings" class="card"><h3>Add meter reading</h3><label>Room</label><select id="roomSelect" style="width:100%;padding:12px;border:1px solid #dce4e9;border-radius:10px"></select><div class="grid"><div><label>Billing month</label><input id="month" type="month"></div><div><label>Reading date</label><input id="date" type="date"></div></div><label>Current meter reading</label><input id="current" type="number" min="0" step="0.01"><label>Rate per unit (₹)</label><input id="rate" type="number" min="0.01" step="0.01" value="8"><button class="full" id="saveReading">Save reading & create bill</button><div class="muted" id="readingHint">Previous reading is fetched from the last saved month.</div><div id="readingMsg"></div></section>
+<section id="rooms" class="card hidden"><h3>Add room</h3><label>Room ID</label><input id="newRoom" placeholder="e.g. Room 101"><label>Tenant name</label><input id="tenantName" placeholder="Tenant name"><label>Tenant phone (optional)</label><input id="tenantPhone" inputmode="tel"><button class="full" id="addRoom">Save room</button><div id="roomMsg"></div></section>
+<section id="bills" class="card hidden"><h3>Pending bills</h3><div id="billList"></div></section>
+</section></div>
+<script>
+let token="",dashboard=null;
+const $=id=>document.getElementById(id);
+function message(id,text,ok){$(id).className=ok?"ok":"error";$(id).textContent=text;}
+function call(name,args,done){google.script.run.withSuccessHandler(done).withFailureHandler(e=>message("loginMsg",e.message||String(e),false))[name](...args);}
+function load(){google.script.run.withSuccessHandler(data=>{dashboard=data;render();}).withFailureHandler(e=>{message("loginMsg",e.message,false);logout();}).getDashboard(token);}
+function render(){
+$("login").classList.add("hidden");$("app").classList.remove("hidden");$("logout").classList.remove("hidden");
+$("total").textContent="₹"+Number(dashboard.pendingTotal).toLocaleString("en-IN");$("count").textContent=dashboard.pendingCount;$("roomCount").textContent=dashboard.roomCount;
+$("roomSelect").innerHTML=dashboard.rooms.filter(r=>String(r.active).toLowerCase()!=="false").map(r=>'<option value="'+esc(r.room_id)+'">'+esc(r.room_id)+' — '+esc(r.tenant_name)+'</option>').join("");
+$("billList").innerHTML=dashboard.pendingBills.length?dashboard.pendingBills.map(b=>'<div class="bill"><div class="row"><div><b>'+esc(b.room_id)+'</b><div class="muted">'+esc(b.billing_month)+' · '+esc(b.units)+' units</div></div><div style="text-align:right"><b>₹'+Number(b.amount).toLocaleString("en-IN")+'</b><div class="tag">UNPAID</div></div></div><button class="full" onclick="approve(\''+esc(b.bill_id)+'\')">Approve payment</button></div>').join(""):'<div class="muted">No unpaid bills.</div>';
+}
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+$("loginBtn").onclick=()=>{message("loginMsg","Signing in…",true);google.script.run.withSuccessHandler(r=>{token=r.token;load();}).withFailureHandler(e=>message("loginMsg",e.message,false)).loginOwner($("ownerId").value,$("password").value);};
+function logout(){token="";$("app").classList.add("hidden");$("login").classList.remove("hidden");$("logout").classList.add("hidden");}
+$("logout").onclick=()=>{google.script.run.logoutOwner(token);logout();};
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{["readings","rooms","bills"].forEach(id=>$(id).classList.toggle("hidden",id!==b.dataset.tab));});
+$("addRoom").onclick=()=>google.script.run.withSuccessHandler(()=>{message("roomMsg","Room saved.",true);$("newRoom").value="";$("tenantName").value="";load();}).withFailureHandler(e=>message("roomMsg",e.message,false)).addRoom(token,$("newRoom").value,$("tenantName").value,$("tenantPhone").value);
+$("saveReading").onclick=()=>google.script.run.withSuccessHandler(r=>{message("readingMsg","Saved. Previous: "+r.previous+" · Units: "+r.units+" · Bill: ₹"+r.amount,true);$("current").value="";load();}).withFailureHandler(e=>message("readingMsg",e.message,false)).saveReading(token,$("roomSelect").value,$("month").value,$("date").value,$("current").value,$("rate").value);
+function approve(id){if(!confirm("Approve this bill as Paid?"))return;google.script.run.withSuccessHandler(()=>load()).withFailureHandler(e=>alert(e.message)).approvePayment(token,id);}
+$("month").value=new Date().toISOString().slice(0,7);$("date").value=new Date().toISOString().slice(0,10);
+</script></body></html>
